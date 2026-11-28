@@ -50,17 +50,21 @@ ok(!posts().some(p => p.path.includes("100002") || p.path.includes("500002")), "
 DB.matches.m2v = { ...DB.matches.m2v, status: "played", ra: 13, rb: 11, ot: true, map: "Lotus", stats: stats("orion", "nexus") };
 sent.length = 0; r = await N.runTick(db, { now: Date.parse("2026-10-24T23:10:00-03:00") });
 const res = posts().filter(p => p.path === "/channels/100002/messages");
-ok(res.length === 1 && cnt("500002") === 1 && cnt("500001") === 1, "jugados los dos: un resultado en general y uno en partidos de cada equipo");
-const re = res[0].body.embeds[0];
-console.log("resultado →", re.author.name, "|", re.title, "|", re.description, "|", re.fields.map(f => f.name).join(" · "));
-ok(re.author.name.includes("Ida y vuelta") && re.fields.length === 2 && re.fields[0].name.startsWith("Ida · NEXUS 13-9") && re.fields[1].name.startsWith("Vuelta · ORION 13-11") && re.description.startsWith("Empate 1-1"), "resultado del cruce: ida, vuelta y global 1-1");
-const tr = posts().find(p => p.path === "/channels/500002/messages").body.embeds[0];
-console.log("NEXUS partidos →", tr.title, "|", tr.description.replace(/\n/g, " / "), "|", tr.fields.map(f => f.name).join(" · "));
-ok(tr.title.includes("Empataron 1-1") && tr.description.includes("**Ida** · Victoria 13-9") && tr.description.includes("**Vuelta** · Derrota 11-13 (prórroga)") && tr.fields.map(f => f.name).join() === "Stats · Ida,Stats · Vuelta", "equipo: los dos resultados y las stats de cada partido en un solo mensaje");
+console.log("1-1 →", posts().map(p => p.path.split("/")[2] + ":" + (p.body.embeds && p.body.embeds[0] ? p.body.embeds[0].author.name : "")).join(" | "));
+ok(!posts().some(p => p.body.embeds && /^Resultado/.test(p.body.embeds[0].author.name)) && !posts().some(p => /^\/channels\/50000[12]\//.test(p.path) && !/^Desempate/.test(p.body.embeds[0].author.name)), "1-1 en los dos primeros partidos: NO se publica como resultado final (los equipos solo reciben el aviso de desempate)");
+ok(res.length === 1 && res[0].body.embeds[0].author.name.startsWith("Desempate necesario") && res[0].body.embeds[0].description.includes("nadie suma puntos"), "avisa que hace falta un tercer partido");
+ok(Object.values(DB.matches).filter(m => m.leg === "desempate" && m.fecha === 2).length === 1, "el tercer partido se crea solo, una vez");
 sent.length = 0; r = await N.runTick(db, { now: Date.parse("2026-10-24T23:20:00-03:00") });
-ok(r.sent === 0, "no repite el resultado");
-DB.matches.m2v.rb = 9; DB.matches.m2v.ot = false;
+ok(posts().length === 0 && Object.values(DB.matches).filter(m => m.leg === "desempate" && m.fecha === 2).length === 1, "no repite el aviso ni duplica el tercer partido");
+// el staff corrige la vuelta: ahora gana NEXUS los dos partidos (2-0) → resultado final y se retira el tercer partido sin jugar
+DB.matches.m2v.ra = 9; DB.matches.m2v.rb = 13; DB.matches.m2v.ot = false;
 sent.length = 0; r = await N.runTick(db, { now: Date.parse("2026-10-24T23:30:00-03:00") });
+const fin = posts().filter(p => p.path === "/channels/100002/messages");
+ok(fin.length === 1 && fin[0].body.embeds[0].author.name.startsWith("Resultado ·") && fin[0].body.embeds[0].fields.some(f => f.name === "Puntos de la fecha" && f.value.includes("+3") && f.value.includes("+1")), "2-0: resultado final con 3 puntos al ganador y 1 al perdedor");
+ok(cnt("500001") === 1 && cnt("500002") === 1, "y uno en el canal de partidos de cada equipo");
+ok(Object.values(DB.matches).filter(m => m.leg === "desempate" && m.fecha === 2).length === 0, "se retiró el tercer partido que ya no corresponde");
+DB.matches.m2v.ra = 8;
+sent.length = 0; r = await N.runTick(db, { now: Date.parse("2026-10-24T23:40:00-03:00") });
 ok(posts().length === 1 && posts()[0].body.embeds[0].author.name.startsWith("Resultado corregido"), "corrección: un solo mensaje en general");
 // 5) botón "mandar ahora" del panel: el cruce entero
 const L = build(await loadLeague());

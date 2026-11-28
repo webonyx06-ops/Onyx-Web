@@ -19,7 +19,7 @@ export const DB = {
   transfers: {}, draws: {},
 };
 export const sent = [];
-export const ADM = { "bot/config": null, "bot/state": null, draws: {}, transfers: {} };
+export const ADM = { "bot/config": null, "bot/state": null, draws: {}, transfers: {}, matches: DB.matches }; // matches: el mismo objeto que lee la API REST
 
 globalThis.fetch = async (url, opt = {}) => {
   url = String(url);
@@ -46,10 +46,11 @@ globalThis.fetch = async (url, opt = {}) => {
 const snap = (id, d) => ({ id, exists: d != null, data: () => d == null ? undefined : JSON.parse(JSON.stringify(d)) });
 export const db = {
   doc: (p) => {
-    const [c, id] = p.split("/"), nested = ADM[c] && typeof ADM[c] === "object" && !(p in ADM) && ["teams", "mappicks", "draws", "transfers", "coaches", "salaries", "payroll"].includes(c);
+    const [c, id] = p.split("/"), nested = ADM[c] && typeof ADM[c] === "object" && !(p in ADM) && ["teams", "mappicks", "draws", "transfers", "coaches", "salaries", "payroll", "matches"].includes(c);
     const read = () => nested ? ADM[c][id] : ADM[p], write = (v) => { if (nested) ADM[c][id] = v; else ADM[p] = v; };
     return { get: async () => snap(p, read()), update: async (d) => { if (read() == null) throw new Error("NOT_FOUND"); write({ ...read(), ...d }); },
-      set: async (d, o) => { write(o && o.merge ? { ...(read() || {}), ...d } : d); } };
+      set: async (d, o) => { write(o && o.merge ? { ...(read() || {}), ...d } : d); },
+      delete: async () => { if (nested) delete ADM[c][id]; else delete ADM[p]; } };
   },
   collection: (c) => {
     const q = (filters = [], ord = null, lim = null) => {
@@ -60,5 +61,5 @@ export const db = {
     };
     return q();
   },
-  runTransaction: async (fn) => fn({ get: (r) => r.get(), getAll: (...refs) => Promise.all(refs.map(r => r.get())), set: (r, d, o) => r.set(d, o) }),
+  runTransaction: async (fn) => fn({ get: (r) => r.get(), getAll: (...refs) => Promise.all(refs.map(r => r.get())), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d), delete: (r) => r.delete() }),
 };

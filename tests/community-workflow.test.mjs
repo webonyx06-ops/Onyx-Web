@@ -81,9 +81,10 @@ test("pago rechazado, prueba repetida entre cuentas y puertas de acceso",async()
   const db=setup(),r=db.doc("recruits/"+id);
   await r.update({paid:false,status:"pending"});await db.runTransaction(tx=>enqueue(tx,db,"invite",id,id));
   const file=receiptFile("data:application/pdf;base64,"+Buffer.from("%PDF-1.6 test file").toString("base64"));
-  await assert.rejects(saveReceipt(db,id,{id},file,"paypal"),{status:403});
+  await r.update({status:"rejected"});await assert.rejects(saveReceipt(db,id,{id},file,"paypal"),{status:403}); // rechazada: no puede pagar
+  await r.update({status:"pending"});
   let calls=0;await deliver(db,"invite",id,{call:async()=>{calls++;}});assert.ok(calls>0);assert.equal((await r.get()).data().paid,false);
-  await r.update({status:"approved"});await saveReceipt(db,id,{id},file,"paypal");
+  await saveReceipt(db,id,{id},file,"paypal"); // pendiente de aprobación: ya puede subir el comprobante
   await assert.rejects(decideApplication(db,id,"verify",{...staff,receiptHash:file.hash}),{status:409});
   await r.update({receiptState:"sent"});await db.doc("recruitjobs/receipt_"+id).update({state:"sent"});
   await decideApplication(db,id,"denyReceipt",{...staff,receiptHash:file.hash});
