@@ -12,3 +12,27 @@ fieldset{border:0;padding:0;margin:0}.cols{display:grid;grid-template-columns:re
 
 .receipt-field,#paymentUpload{margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}#myInvite,#connect .btn{display:inline-block;text-decoration:none;margin:8px 0}#payStatus{color:var(--violet)}#myInvite[hidden]{display:none}
 #sheet hr{border:0;border-top:1px solid var(--line);margin:2rem 0}#sheet a.btn{display:inline-block;text-decoration:none}#notice{min-height:1.5em}#sheet [hidden]{display:none!important}
+
+/* Progreso de la inscripción, estados, comprobante y pantalla final */
+.flow{list-style:none;counter-reset:f;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0 0 26px;padding:0}
+.flow li{counter-increment:f;position:relative;text-align:center;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--sub);padding-top:30px}
+.flow li::before{content:counter(f);position:absolute;top:0;left:50%;translate:-50% 0;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:#16121c;font-size:12px}
+.flow li::after{content:"";position:absolute;top:12px;left:calc(50% + 16px);right:calc(-50% + 16px);height:2px;background:var(--line)}
+.flow li:last-child::after{display:none}
+.flow li.done{color:var(--ink)}.flow li.done::before{background:var(--violet);border-color:var(--violet);color:#0c0a10}.flow li.done::after{background:var(--violet)}
+.flow li.current{color:var(--ink)}.flow li.current::before{border-color:var(--violet);box-shadow:0 0 0 3px rgba(189,138,255,.25)}
+.flow li.bad::before{background:#c0394f;border-color:#c0394f;color:#fff}
+@media(max-width:560px){.flow li{font-size:0;padding-top:26px}.flow li::before{font-size:12px}}
+.chips{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0;padding:0}
+.chips li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:600;background:#15111b}.chips small{display:block;color:var(--sub);font-weight:500;font-size:12px;margin-bottom:2px}
+.chips li.ok{border-color:#3f8f6a}.chips li.bad{border-color:#c0394f}
+.btn.big{font-size:18px;padding:16px 26px;margin:10px 0}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:16px;transition:border-color .15s,background .15s}.drop.over{border-color:var(--violet);background:rgba(189,138,255,.08)}
+.proof{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:13px;color:var(--sub)}.proof img{max-height:96px;max-width:140px;border-radius:8px;border:1px solid var(--line)}
+.final{text-align:center;border:1px solid var(--violet);border-radius:18px;padding:clamp(20px,4vw,40px);margin:0 0 24px;background:linear-gradient(160deg,#241a33,#14101a)}
+.final h2{font-size:clamp(26px,3.4vw,40px);margin:.4em 0}.final .rowlinks{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:12px}
+.tick{width:84px;height:84px;fill:none;stroke:var(--violet);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+@media(prefers-reduced-motion:no-preference){.tick circle{stroke-dasharray:151;stroke-dashoffset:151;animation:draw .6s ease-out forwards}.tick path{stroke-dasharray:40;stroke-dashoffset:40;animation:draw .4s .5s ease-out forwards}.final{animation:arrival .4s both}}
+@keyframes draw{to{stroke-dashoffset:0}}
+.support{border-left:3px solid var(--violet);padding-left:16px;margin-bottom:18px}.support h2{margin:.2em 0 .5em}.amount{font:700 28px var(--title);letter-spacing:.03em}
+.rowlinks{display:flex;flex-wrap:wrap;gap:10px}details{margin:10px 0;border:1px solid var(--line);border-radius:10px;padding:10px 14px}summary{cursor:pointer;font-weight:700}.pre{white-space:pre-wrap}

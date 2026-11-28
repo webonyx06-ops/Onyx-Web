@@ -32,24 +32,19 @@ export const daysToChristmasEve = (date = new Date()) => {
 export const MESSAGES = Array.from({ length: DOORS }, (_, i) => `Día ${i + 1}: ¡Feliz camino a Navidad, ONYX!`);
 
 // ---------- navegador ----------
-function start() {
-  const q = new URLSearchParams(location.search).get("navidad");
+const TREE_SVG = `<svg viewBox="0 0 64 80" width="44" height="56" aria-hidden="true"><defs><linearGradient id="nvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f7a4d"/><stop offset="1" stop-color="#0d3b2a"/></linearGradient><radialGradient id="nvb" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#e0a22f"/><stop offset="1" stop-color="#7a4f0c"/></radialGradient></defs><path d="M32 6 18 28h8L12 48h10L6 68h52L42 48h10L38 28h8Z" fill="url(#nvg)"/><rect x="28" y="68" width="8" height="8" fill="#5b3a1e"/><path class="nv-star" d="m32 0 2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.7 5.4-.7Z" fill="#f5c66b"/><circle class="nv-ball" cx="24" cy="44" r="3.4" fill="url(#nvb)"/><circle class="nv-ball" cx="40" cy="56" r="3.4" fill="url(#nvb)"/><circle class="nv-ball" cx="30" cy="32" r="3" fill="url(#nvb)"/></svg>`;
+const GIFT_SVG = `<svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><rect x="5" y="16" width="30" height="20" rx="2" fill="#7a1f2b"/><rect x="3" y="11" width="34" height="8" rx="2" fill="#9b2a3a"/><rect x="18" y="11" width="4" height="25" fill="#f5c66b"/><path d="M20 11c-8-8-14-2-8 0ZM20 11c8-8 14-2 8 0Z" fill="none" stroke="#f5c66b" stroke-width="2.2"/></svg>`;
+function build() {
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
-  if (!isSeason(new Date(), q)) return;
   const root = document.documentElement, reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let on = store.get("onyx:navidad") !== "off";
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
-  const lights = el("div", "nv-lights"); lights.setAttribute("aria-hidden", "true");
-  for (let i = 0; i < 40; i++) { const b = el("i"); b.style.setProperty("--d", (i % 7) * 0.35 + "s"); b.dataset.c = i % 4; lights.append(b); }
-  const canvas = el("canvas", "nv-snow"); canvas.setAttribute("aria-hidden", "true");
-  const tree = el("button", "nv-tree", "🎄"); tree.type = "button"; tree.setAttribute("aria-label", "Árbol de Navidad: tocá para ver destellos");
-  const gift = el("span", "nv-gift", "🎁"); gift.setAttribute("aria-hidden", "true");
-  const toggle = el("button", "nv-toggle"); toggle.type = "button";
+  const tree = el("button", "nv-tree", TREE_SVG); tree.type = "button"; tree.setAttribute("aria-label", "Árbol de Navidad: tocá para ver destellos");
+  const gift = el("span", "nv-gift", GIFT_SVG); gift.setAttribute("aria-hidden", "true");
   const cal = el("button", "nv-cal", "Calendario navideño"); cal.type = "button";
   const count = el("span", "nv-count"); count.setAttribute("role", "status");
   const panel = el("dialog", "nv-panel");
-  document.body.append(lights, canvas, tree, gift, toggle, cal, count, panel);
+  document.body.append(tree, gift, cal, count, panel);
 
   function sparkle(x, y) {
     if (reduced.matches) return;
@@ -74,23 +69,15 @@ function start() {
   }
   cal.addEventListener("click", () => { renderPanel(); panel.showModal(); });
 
-  // Nieve: cantidad acotada, se detiene con la pestaña oculta y con movimiento reducido.
-  const ctx = canvas.getContext("2d"); let flakes = [], raf = 0;
-  const size = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
-  function seed() { const n = on ? particleCount({ width: innerWidth, reducedMotion: reduced.matches, hidden: document.hidden }) : 0; flakes = Array.from({ length: n }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1 + Math.random() * 2.6, v: 0.4 + Math.random() * 1.1, w: Math.random() * 6 })); }
-  function frame() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = "rgba(255,255,255,.85)";
-    for (const f of flakes) { f.y += f.v; f.w += 0.02; f.x += Math.sin(f.w) * 0.4; if (f.y > canvas.height + 5) { f.y = -5; f.x = Math.random() * canvas.width; } ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill(); }
-    raf = flakes.length ? requestAnimationFrame(frame) : 0;
-  }
-  function apply() {
-    root.classList.toggle("nv-on", on); root.classList.toggle("nv-still", reduced.matches);
-    toggle.textContent = on ? "Decoración: sí" : "Decoración: no"; toggle.setAttribute("aria-pressed", String(on));
-    count.textContent = on ? `${daysToChristmasEve()} días para Nochebuena` : "";
-    cancelAnimationFrame(raf); size(); seed(); ctx.clearRect(0, 0, canvas.width, canvas.height); if (flakes.length) raf = requestAnimationFrame(frame);
-  }
-  toggle.addEventListener("click", () => { on = !on; store.set("onyx:navidad", on ? "on" : "off"); apply(); });
-  addEventListener("resize", apply); document.addEventListener("visibilitychange", apply); reduced.addEventListener?.("change", apply);
+  // La nieve, las luces y las partículas las maneja el motor global (season-fx.mjs): acá no se duplican.
+  function apply() { root.classList.toggle("nv-on", true); root.classList.toggle("nv-still", reduced.matches); count.textContent = `${daysToChristmasEve()} días para Nochebuena`; }
+  reduced.addEventListener?.("change", apply);
   apply();
+}
+// Espera a que el motor global confirme si el evento está activo (lo decide Ultra Staff, no el calendario).
+function start() {
+  const root = document.documentElement, go = (active) => { if (active) build(); };
+  if (root.dataset.xmas) go(root.dataset.xmas === "on");
+  else document.addEventListener("onyx:xmas", (e) => go(!!(e.detail && e.detail.active)), { once: true });
 }
 if (typeof document !== "undefined") { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start(); }

@@ -306,20 +306,20 @@ function standings(results, noAdj) {
   TEAM_KEYS.forEach(k => { const a = noAdj ? ADJ0 : M.teams[k].adj, n = f => Math.round(+a[f] || 0), tk = D.TK[k] || {k: 0, d: 0, a: 0};
     rows[k] = {k, pj: n("g") + n("gp") + n("pp") + n("p"), g: n("g"), gp: n("gp"), pp: n("pp"), p: n("p"), rf: n("rf"), rc: n("rc"), kills: (tk.k || 0) + n("kills"), ast: (tk.a || 0) + n("ast"),
       pts: n("pts") + n("g") * PT.w + n("gp") * PT.otw + n("pp") * PT.otl + n("p") * PT.l,
-      form: (a.form || []).filter(c => ["W", "w", "l", "L"].includes(c)).map(c => ({c, manual: true})), kd: tk.d ? tk.k / tk.d : 1, h2h: 0, tie: null}; });
+      form: (a.form || []).filter(c => ["W", "w", "l", "L"].includes(c)).map(c => ({c, manual: true})), kd: tk.d ? tk.k / tk.d : 1, h2h: 0, tie: null, mg: 0, mp: 0}; });
   const series = globalThis.onyxSeries(results);
     for (const m of series) {
       for (const [k,f,c,rf,rc] of [[m.a,m.ra,m.rb,m.roundA,m.roundB],[m.b,m.rb,m.ra,m.roundB,m.roundA]]) {
         const r=rows[k]; if (!r) continue;
         r.rf+=rf; r.rc+=rc;
         if (Math.max(f,c)!==2) continue;
-        r.pj++; r.pts+=f>c?3:1;
+        r.pj++; r.pts+=f>c?onyxPoints.win:onyxPoints.loss; r.mg+=f; r.mp+=c;
         const won = f > c, code = won ? (m.ot ? "w" : "W") : (m.ot ? "l" : "L");
       r.form.push({c: code, proj: !!m.proj});
       if (code === "W") r.g++; else if (code === "w") r.gp++; else if (code === "l") r.pp++; else r.p++;
     }
     }
-    const arr = Object.values(rows); arr.forEach(r => r.dif = r.rf - r.rc);
+    const arr = Object.values(rows); arr.forEach(r => { r.dif = r.rf - r.rc; r.mdif = r.mg - r.mp; r.fg = r.g + r.gp; r.fp = r.pp + r.p; r.pct = r.pj ? Math.round(r.fg / r.pj * 100) : 0; });
   arr.sort((x, y) => y.pts - x.pts);
   const out = [];
   for (let i = 0; i < arr.length;) {
@@ -327,7 +327,7 @@ function standings(results, noAdj) {
     const g = arr.slice(i, j);
     if (g.length > 1) {
       const ks = new Set(g.map(r => r.k));
-      series.forEach(m => { if (ks.has(m.a) && ks.has(m.b) && Math.max(m.ra,m.rb)===2) { rows[m.ra>m.rb?m.a:m.b].h2h+=3; rows[m.ra>m.rb?m.b:m.a].h2h+=1; } });
+      series.forEach(m => { if (ks.has(m.a) && ks.has(m.b) && Math.max(m.ra,m.rb)===2) { rows[m.ra>m.rb?m.a:m.b].h2h+=onyxPoints.win; rows[m.ra>m.rb?m.b:m.a].h2h+=onyxPoints.loss; } });
       g.sort((x, y) => { for (const [f, dir] of TIEBREAK) { const d = (y[f] - x[f]) * dir; if (d) return d; } return M.teams[x.k].order - M.teams[y.k].order; });
       g.forEach((r, q) => { const o = g[q + 1] || g[q - 1], c = TIEBREAK.find(([f]) => r[f] !== o[f]); r.tie = c ? c[2] : null; });
     }
@@ -721,11 +721,12 @@ $("#mgrSel").addEventListener("change", e => { if (capTeam()) return; S.my = e.t
 /* ================= tabla ================= */
 function renderPts() {
   const P = M.cfg.points;
-  $("#ptsys").innerHTML = `<div><b style="color:var(--win)">${P.w}</b><span>Victoria</span></div><div><b style="color:#9df2c9">${P.otw}</b><span>Victoria en prórroga</span></div><div><b style="color:#ffb3c0">${P.otl}</b><span>Derrota en prórroga</span></div><div><b style="color:var(--loss)">${P.l}</b><span>Derrota</span></div>`;
+  $("#ptsys").innerHTML = `<div><b style="color:var(--win)">${onyxPoints.win}</b><span>Fecha ganada (2-0 o 2-1)</span></div><div><b style="color:#ffb3c0">${onyxPoints.loss}</b><span>Fecha perdida (0-2 o 1-2)</span></div><div><b style="color:var(--dim)">0</b><span>Mapa suelto, serie incompleta o 1-1 provisional</span></div>`;
   $("#noShowNote").textContent = `No presentarse: derrota 0-13 y ${M.cfg.noShow} punto${Math.abs(M.cfg.noShow) === 1 ? "" : "s"}. Tolerancia de 15 minutos.`;
   $("#lgPlayoff").textContent = `Playoffs (1° a ${M.cfg.playoff}°)`;
 }
-const COLS = [["pos","#"],["team","Equipo"],["pts","Pts"],["pj","PJ"],["g","V"],["gp","VP"],["pp","DP"],["p","D"],["rf","RF"],["rc","RC"],["dif","Dif"],["kills","K"],["ast","A"],["form","Forma"]];
+const COLS = [["pos","#"],["team","Equipo"],["pts","Pts"],["pj","PJ"],["fg","FG"],["fp","FP"],["mg","MG"],["mp","MP"],["mdif","DM"],["rf","RF"],["rc","RC"],["dif","DR"],["pct","%V"],["kills","K"],["ast","A"],["form","Racha"]];
+const COL_TIP = {pos:"Posición",team:"Equipo",pts:"Puntos: fecha ganada 3, fecha perdida 1",pj:"Fechas disputadas (enfrentamientos terminados)",fg:"Fechas ganadas",fp:"Fechas perdidas",mg:"Mapas ganados",mp:"Mapas perdidos",mdif:"Diferencia de mapas",rf:"Rondas ganadas",rc:"Rondas perdidas",dif:"Diferencia de rondas",pct:"Porcentaje de fechas ganadas",kills:"Kills",ast:"Asistencias",form:"Racha reciente"};
 function renderTable(animate = true) {
   const tbl = $("#standings");
   const results = S.tblMode === "proj" ? projResults() : D.played;
@@ -735,7 +736,7 @@ function renderTable(animate = true) {
   if (S.sort === "team") rows = [...rows].sort((a, b) => TM(a.k).name.localeCompare(TM(b.k).name));
   const before = {};
   if (animate) $$("tr.row", tbl).forEach(tr => before[tr.dataset.k] = tr.getBoundingClientRect().top);
-  const head = `<thead><tr>${COLS.map(([k, l]) => `<th data-s="${k}" class="${(S.sort || "pos") === k ? "sorted" : ""}" title="Ordenar por ${l}">${l}</th>`).join("")}</tr></thead>`;
+  const head = `<thead><tr>${COLS.map(([k, l]) => `<th data-s="${k}" class="${(S.sort || "pos") === k ? "sorted" : ""}" title="${COL_TIP[k] || l} · tocá para ordenar">${l}</th>`).join("")}</tr></thead>`;
   const label = {W: "V", w: "VP", l: "DP", L: "D"};
   const body = rows.map(r => {
     const t = TM(r.k), mv = S.tblMode === "proj" ? realPos[r.k] - r.pos : 0;
@@ -744,13 +745,13 @@ function renderTable(animate = true) {
       <td class="pos">${r.pos}${mv ? `<i class="mv ${mv > 0 ? "up" : "dn"}">${mv > 0 ? "▲" : "▼"}${Math.abs(mv)}</i>` : ""}</td>
       <td class="team"><div class="tcell">${img(r.k)}<b>${esc(t.name)}</b>${r.tie ? `<span class="tie" title="Empatado en puntos: lo define ${r.tie}">${r.tie}</span>` : ""}</div></td>
       <td class="pts">${r.pts}</td>
-      <td>${r.pj}</td><td>${r.g}</td><td>${r.gp}</td><td>${r.pp}</td><td>${r.p}</td><td>${r.rf}</td><td>${r.rc}</td>
+      <td>${r.pj}</td><td>${r.fg}</td><td>${r.fp}</td><td>${r.mg}</td><td>${r.mp}</td><td style="color:${r.mdif > 0 ? "var(--win)" : r.mdif < 0 ? "var(--loss)" : "inherit"}">${r.mdif > 0 ? "+" : ""}${r.mdif}</td><td>${r.rf}</td><td>${r.rc}</td>
       <td style="color:${r.dif > 0 ? "var(--win)" : r.dif < 0 ? "var(--loss)" : "inherit"}">${r.dif > 0 ? "+" : ""}${r.dif}</td>
-      <td>${r.kills}</td><td>${r.ast}</td>
+      <td>${r.pct}%</td><td>${r.kills}</td><td>${r.ast}</td>
       <td><div class="form">${form.map(f => f ? `<i class="${f.c}" style="${f.proj ? "opacity:.55;outline:1px dashed #fff3;outline-offset:-1px" : ""}" title="${f.proj ? "Proyectado" : "Jugado"}">${label[f.c]}</i>` : `<i class="x">·</i>`).join("")}</div></td></tr>`;
     if (S.open === r.k) {
       const ms = results.filter(m => m.a === r.k || m.b === r.k).sort((x, y) => x.fecha - y.fecha || (x.legN || 0) - (y.legN || 0));
-      html += `<tr class="detail"><td colspan="14"><div class="detail-in">${ms.map(m => {
+      html += `<tr class="detail"><td colspan="16"><div class="detail-in">${ms.map(m => {
         const home = m.a === r.k, vs = home ? m.b : m.a, my = home ? m.ra : m.rb, op = home ? m.rb : m.ra, won = +my > +op;
         return `<div class="mcard" data-mid="${m.id}" tabindex="0" role="button" title="Ver el partido"><span class="mono muted" style="font-size:11px">F${m.fecha}${legTag(m)}${m.proj ? " · proy." : ""}</span>${img(vs)}<span>${esc(TM(vs).name)}</span><span class="r" style="color:${won ? "var(--win)" : "var(--loss)"}">${my}-${op}${m.ot ? " PR" : ""}</span></div>`;
       }).join("") || '<span class="muted">Sin partidos jugados.</span>'}</div></td></tr>`;
@@ -881,7 +882,7 @@ function powerAt(f) {
 function renderPower() {
   if (!D.lastF) { $("#power").innerHTML = `<p class="muted">Aparece cuando se juegue la primera fecha.</p>`; return; }
   const now = powerAt(D.lastF), prev = powerAt(D.lastF - 1), prevPos = Object.fromEntries(prev.map((x, i) => [x.k, i + 1]));
-  const cum = k => { let s = 0; const out = [0]; for (let f = 1; f <= D.lastF; f++) { globalThis.onyxSeries(D.played.filter(m => m.fecha === f)).forEach(m => { if (Math.max(m.ra,m.rb)===2 && (m.a===k || m.b===k)) s+=(m.a===k?m.ra:m.rb)===2?3:1; }); out.push(s); } return out; };
+  const cum = k => { let s = 0; const out = [0]; for (let f = 1; f <= D.lastF; f++) { globalThis.onyxSeries(D.played.filter(m => m.fecha === f)).forEach(m => { if (Math.max(m.ra,m.rb)===2 && (m.a===k || m.b===k)) s+=(m.a===k?m.ra:m.rb)===2?onyxPoints.win:onyxPoints.loss; }); out.push(s); } return out; };
   const maxPts = Math.max(...TEAM_KEYS.map(k => cum(k).slice(-1)[0]), 1);
   $("#power").innerHTML = now.map((x, i) => {
     const t = TM(x.k), d = D.lastF > 1 ? prevPos[x.k] - (i + 1) : 0, pts = cum(x.k);
@@ -1996,7 +1997,7 @@ const ADM_TABS = [["inicio","Inicio","Resumen"],["solicitudes","Solicitudes","Re
 const ULTRA_TABS = ["automatizaciones","storeadmin","tabla", "general", "staff", "seguridad", "bot"];
 const ADM_ICON = {billeteras:"i-wallet",recompensas:"i-gift",inicio: "i-grid", solicitudes: "i-inbox", partidos: "i-calendar", resultados: "i-check", tabla: "i-table", playoffs: "i-trophy", mapas: "i-map", jugadores: "i-users", rendimiento: "i-pulse", equipos: "i-shield", mercado: "i-coins", coaches: "i-whistle", canjes: "i-gift", economia: "i-wallet", fairplay: "i-scale", general: "i-sliders", staff: "i-key", seguridad: "i-lock", bot: "i-bot"};
 const ico = (id, cls = "") => `<svg class="ic ${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
-const ULTRA_ACTS = new Set(["bk-create","bk-dl","bk-restore","bk-upload","acc-revoke","season-close","po-del","lg-del","coach-del","cj-add","cj-pdel","cj-del","tbl-form","tbl-reset","team-add","team-del","team-hide","team-restore","logo-del","m-del","p-del","tr-del","map-del","map-add","used-reset-all","wipe-results","wipe-players","wipe-market","ex-copy","window-new","acc-add","acc-reset","acc-del","fixture-gen","fx-open","fecha-del","fecha-del-all","cap-add","cap-reset","cap-del","acc-import"]);
+const ULTRA_ACTS = new Set(["rg-open","au-open","pc-open","se-open","bk-create","bk-dl","bk-restore","bk-upload","acc-revoke","season-close","po-del","lg-del","coach-del","cj-add","cj-pdel","cj-del","tbl-form","tbl-reset","team-add","team-del","team-hide","team-restore","logo-del","m-del","p-del","tr-del","map-del","map-add","used-reset-all","wipe-results","wipe-players","wipe-market","ex-copy","window-new","acc-add","acc-reset","acc-del","fixture-gen","fx-open","fecha-del","fecha-del-all","cap-add","cap-reset","cap-del","acc-import"]);
 $("#adminBtn").addEventListener("click", () => openAdmin());
 $("#staffLink").addEventListener("click", () => { if (S.captain) openCap(); else openAdmin(); });
 $("#capBtn").addEventListener("click", () => openCap());
@@ -2079,7 +2080,7 @@ function admPartidos(R, Dr) {
   }).join("");
   const gen = `<div class="adm-card ultra-only"><h3>${ico("i-calendar")} Fixture de la temporada <small>solo ultra staff</small></h3>
     <p class="adm-note">Sorteá todas las fechas de una vez: todos contra todos 2 veces (o las que quieras), en fechas distintas, con local y visitante parejos. Antes de crear ves cómo queda y podés sortear de nuevo.${ms.length ? ` Ya hay ${Dr.fechas} fecha${Dr.fechas === 1 ? "" : "s"}: las nuevas se agregan a continuación (o borrá todo y empezá de cero).` : ""}</p>
-    <div class="rowbtns"><button class="btn sm gold" data-act="fx-open">${ico("i-swap")}<span>Generar todas las fechas</span></button>${ms.length ? `<button class="btn sm danger" data-act="fecha-del-all">Borrar todas las fechas</button>` : ""}</div></div>`;
+    <div class="rowbtns"><button class="btn sm gold" data-act="fx-open">${ico("i-swap")}<span>Generar todas las fechas</span></button><button class="btn sm gold" data-act="rg-open">${ico("i-swap")}<span>Generar fecha individual</span></button><button class="btn sm" data-act="au-open">Auditar puntos históricos</button><button class="btn sm" data-act="pc-open">Configurar pago de inscripción</button><button class="btn sm gold" data-act="se-open">EVENTOS DE TEMPORADA</button>${ms.length ? `<button class="btn sm danger" data-act="fecha-del-all">Borrar todas las fechas</button>` : ""}</div></div>`;
   return add + gen + quick + (list || `<div class="adm-card"><p class="adm-note">Todavía no hay partidos.</p></div>`);
 }
 function admMatchRow(R, Dr, m, allP) {
@@ -2103,7 +2104,7 @@ function admMatchRow(R, Dr, m, allP) {
     ${fld("Proyección oficial", `<select data-bind="${b("proj")}" data-t="sn">${opt("", "Sin proyección", !m.proj)}${opt("A", "Gana " + A.name, m.proj === "A")}${opt("a", "Gana " + A.name + " en prórroga", m.proj === "a")}${opt("b", "Gana " + B.name + " en prórroga", m.proj === "b")}${opt("B", "Gana " + B.name, m.proj === "B")}</select>`)}
     ${fld("MVP", `<select data-bind="${b("mvp")}" data-t="sn">${opt("", "Automático (mayor ACS)", !m.mvp)}${Object.keys(m.stats || {}).filter(id => R.players[id]).map(id => opt(id, R.players[id].name, m.mvp === id)).join("")}</select>`)}</div>
     ${admStatsTable(R, m, allP)}
-    <div class="rowbtns"><button class="btn sm ghost" data-act="m-open:${m.id}">Cerrar</button><button class="btn sm danger ultra-only" data-act="m-del:${m.id}">Borrar partido</button></div></div>`;
+    <div class="rowbtns"><button class="btn sm ghost" data-act="m-open:${m.id}">Cerrar</button>${m.leg !== "desempate" && (isUltra() || S.staff?.role === "admin") ? `<button class="btn sm gold" data-act="tb-new:${m.id}">CREAR PARTIDO DE DESEMPATE</button>` : ""}<button class="btn sm danger ultra-only" data-act="m-del:${m.id}">Borrar partido</button></div></div>`;
   return `<div class="mrow" style="--st:${played ? "var(--win)" : "var(--gold)"}">${sum}${editor}</div>`;
 }
 function admStatsTable(R, m, allP) {
@@ -3076,6 +3077,7 @@ $("#adminRoot").addEventListener("change", async e => {
       if ((p[1] === "ra" || p[1] === "rb") && d.ra != null && d.rb != null && d.status !== "played") d.status = "played";
       await save(`matches/${p[0]}`, d);
       if (d.status === "played") await lockPickedMaps(p[0], d);
+      if (d.status === "played" && d.leg !== "desempate") syncTiebreaksSoon();
     }
     else if (kind === "stat") { const [mid, pid, f] = p, d = matchDoc(mid); if (!d) return; d.stats = d.stats || {}; const cur = d.stats[pid] || {t: teamFor(pid, d), k: 0, d: 0, a: 0, acs: 0}; cur[f] = v; d.stats[pid] = cur; await save(`matches/${mid}`, d); }
     else if (kind === "stplay") { const [mid, pid] = p, d = matchDoc(mid); if (!d) return; d.stats = d.stats || {}; if (v) d.stats[pid] = d.stats[pid] || {t: teamFor(pid, d), k: 0, d: 0, a: 0, acs: 0}; else delete d.stats[pid]; await save(`matches/${mid}`, d); renderAdminSoon(); }
@@ -3205,6 +3207,11 @@ async function adminClick(e) {
       } finally {b.disabled=false;}
     }
     else if (act === "fx-open") { openFixtureGen(); }
+    else if (act === "rg-open") { openRoundGen(); }
+    else if (act === "au-open") { openStandingsAudit(); }
+    else if (act === "pc-open") { openPaymentConfig(); }
+    else if (act === "se-open") { openSeasonEvent(); }
+    else if (act === "tb-new") { openTiebreakNew(a[0]); }
     else if (act === "fecha-del") { await deleteFechas([+a[0]]); }
     else if (act === "fecha-del-all") { await deleteFechas(null); }
     else if (act === "m-del") { if (!arm(b)) return; const md = S.remote.matches[a[0]]; await save(`matches/${a[0]}`, null, "del"); if (md) audit(`Borró el partido ${matchLabel(R, md)}${md.status === "played" ? ` (${md.ra}-${md.rb})` : ""}`); S.adm.openMatch = null; toast("Partido borrado."); renderAdminSoon(); }
@@ -5363,6 +5370,164 @@ function openFixtureGen() {
   $("#fxAgain").addEventListener("click", () => { read(); F.plan = null; openFixtureGen(); });
   $("#fxGo").addEventListener("click", async () => { read(); const b = $("#fxGo"); b.disabled = true; b.textContent = "Creando…"; await createSeason(from); });
 }
+
+/* ===== Generar una fecha individual (sorteo validado: ver public/js/fixture-gen.mjs) ===== */
+S.rg = {fecha: 0, seed: 0, day: "", hour: "21:00", gap: 90, save: null};
+function openRoundGen(reroll) {
+  if (!isUltra()) { toast("Esto lo hace ultra staff."); return; }
+  const G = globalThis.onyxFixtureGen, R = S.rg, teams = [...TEAM_KEYS], total = G.totalRounds(teams.length);
+  const byF = new Map();
+  Object.values(S.remote.matches || {}).filter(m => m.leg !== "desempate" && m.a && m.b && m.a !== m.b).forEach(m => {
+    const f = Number(m.fecha) || 1, e = byF.get(f) || {fecha: f, set: new Set(), played: false};
+    e.set.add([m.a, m.b].sort().join("~")); e.played = e.played || m.status === "played"; byF.set(f, e);
+  });
+  const fixed = [...byF.values()].map(e => ({fecha: e.fecha, pairs: [...e.set].map(x => x.split("~"))}));
+  if (!R.fecha) R.fecha = Array.from({length: total}, (_, i) => i + 1).find(f => !byF.has(f)) || 0;
+  if (reroll || !R.seed) R.seed = Math.floor(Math.random() * 2 ** 31);
+  const taken = byF.has(R.fecha);
+  const out = !R.fecha ? {ok: false, reason: "Todas las fechas ya tienen cruces. Para rehacer una, borrala primero desde la lista de fechas."}
+    : taken ? {ok: false, reason: `La fecha ${R.fecha} ya tiene cruces${byF.get(R.fecha).played ? " y resultados" : ""}. No se modifica en silencio: borrala desde la lista de fechas si querés sortearla de nuevo.`}
+    : G.generateRound({teams, fixed, fecha: R.fecha, seed: R.seed});
+  const vs = (a, b) => `<span class="fx-m">${img(a)}<b>${esc(TM(a).name)}</b><i>vs</i><b>${esc(TM(b).name)}</b>${img(b)}</span>`;
+  const done = [...byF.keys()].sort((x, y) => x - y);
+  modal(`<div class="box cut fx-box"><div class="bh"><div><div class="eyebrow">Ultra staff · Partidos</div><h3>Generar fecha individual</h3><div class="muted" style="font-size:14px">Sorteo al azar con ${teams.length} equipos. Solo propone cruces que permiten completar las fechas que faltan.</div></div><button class="x" data-close aria-label="Cerrar">×</button></div>
+    <div class="bb"><div class="fgrid">
+      ${fld("Fecha N°", `<select id="rgF">${Array.from({length: total}, (_, i) => i + 1).map(f => opt(f, `Fecha ${f}${byF.has(f) ? " (ya generada)" : ""}`, f === R.fecha)).join("")}</select>`)}
+      ${fld("Día", `<input id="rgD" type="date" value="${esc(R.day)}">`)}${fld("Hora del primer partido", `<input id="rgH" type="time" value="${esc(R.hour)}">`)}
+      ${fld("Minutos entre partidos", `<input id="rgG" type="number" min="15" max="600" step="15" value="${R.gap}">`)}</div>
+      <p class="adm-note">Fechas con cruces: ${done.length ? done.join(", ") : "ninguna"}. Las ya generadas no se tocan. Los cruces se guardan recién al confirmar.</p>
+      ${out.ok ? `<div class="fx-prev"><div class="fx-f"><header><b>Fecha ${out.fecha}</b></header>${out.pairs.map(([a, b]) => vs(a, b)).join("")}${out.bye ? `<small>Libre: ${esc(TM(out.bye).name)}</small>` : ""}</div></div>`
+        : `<p class="adm-note" role="alert">${esc(out.reason || "Sin resultado.")}</p>`}
+      <div class="rowbtns"><button class="btn gold" id="rgGo" type="button" ${out.ok ? "" : "disabled"}>Crear la fecha ${R.fecha || ""}</button><button class="btn" id="rgAgain" type="button" ${taken || !R.fecha ? "disabled" : ""}>${ico("i-swap")}<span>Sortear de nuevo</span></button><button class="btn ghost" type="button" data-close>Cancelar</button></div></div></div>`);
+  const read = () => { R.fecha = +$("#rgF").value; R.day = $("#rgD").value; R.hour = $("#rgH").value || "21:00"; R.gap = Math.min(600, Math.max(15, +$("#rgG").value || 90)); };
+  $(".fx-box").addEventListener("change", e => { if (e.target.matches("select, input")) { const f = R.fecha; read(); openRoundGen(R.fecha !== f); } });
+  $("#rgAgain").addEventListener("click", () => { read(); openRoundGen(true); });
+  $("#rgGo").addEventListener("click", async () => {
+    read(); const b = $("#rgGo"); b.disabled = true; b.textContent = "Creando…";
+    const t0 = R.day ? Date.UTC(+R.day.slice(0, 4), +R.day.slice(5, 7) - 1, +R.day.slice(8, 10), +R.hour.slice(0, 2), +R.hour.slice(3, 5)) : null;
+    const iso = ms => new Date(ms).toISOString().slice(0, 16);
+    const rows = out.pairs.map(([a, b], i) => ({fecha: out.fecha, a, b, date: t0 == null ? "" : iso(t0 + i * R.gap * 60000), leg: null}));
+    const sig = JSON.stringify(rows); if (R.save?.sig !== sig) R.save = {sig, key: newId("round")};
+    try {
+      const {ids} = await api("/api/fixture", {mode: "auto", rows, key: R.save.key, strict: true});
+      closeModal(); R.save = null; R.fecha = 0; R.seed = 0;
+      audit(`Generó la fecha ${out.fecha} al azar (${ids.length} cruces)`); toast(`Fecha ${out.fecha} creada: ${ids.length} cruces.`); renderAdminSoon();
+    } catch (er) { toast(er.message); b.disabled = false; b.textContent = "Volver a intentar"; }
+  });
+}
+
+/* ===== Desempate (3.er partido): revisión automática y creación manual/reservada ===== */
+let _tbTimer = null;
+function syncTiebreaksSoon() {
+  clearTimeout(_tbTimer);
+  _tbTimer = setTimeout(async () => {
+    try {
+      const r = await api("/api/results", {action: "syncTiebreaks"});
+      if (r.created && r.created.length) { toast(`Quedó 1-1: se generó el tercer partido (${r.created.length}).`); renderAdminSoon(); }
+      else if (r.cancelled && r.cancelled.length) toast("Se canceló una reserva de desempate: la serie terminó 2-0.");
+    } catch (_) { /* el staff puede reintentar desde el partido */ }
+  }, 900);
+}
+function openTiebreakNew(mid) {
+  const m = (S.remote.matches || {})[mid]; if (!m) return;
+  const R = RM(), maps = (R.cfg.maps || []).filter(x => x.on !== false).map(x => x.n);
+  modal(`<div class="box cut"><div class="bh"><div><div class="eyebrow">Admin · Desempate</div><h3>Crear partido de desempate</h3><div class="muted" style="font-size:14px">${esc(TM(m.a).name)} vs ${esc(TM(m.b).name)} · Fecha ${esc(String(m.fecha))}. Mismo enfrentamiento: no es una fecha nueva.</div></div><button class="x" data-close aria-label="Cerrar">×</button></div>
+    <div class="bb"><div class="fgrid">
+      ${fld("Mapa", `<input id="tbMap" list="tbMaps" maxlength="30" placeholder="Mapa decisivo" autocomplete="off"><datalist id="tbMaps">${maps.map(n => `<option value="${esc(n)}">`).join("")}</datalist>`)}
+      ${fld("Día y hora", `<input id="tbDate" type="datetime-local">`)}</div>
+      ${fld("Observaciones administrativas", `<textarea id="tbNote" maxlength="300" rows="2"></textarea>`)}
+      <label class="chk"><input type="checkbox" id="tbRes">Solo reservarlo: se habilita únicamente si la serie queda 1-1 (si termina 2-0 se cancela)</label>
+      <p class="adm-note">No cuenta como partido jugado hasta que se cargue su resultado. Una serie no puede tener más de 3 partidos oficiales.</p>
+      <div class="rowbtns"><button class="btn gold" id="tbGo" type="button">Guardar</button><button class="btn ghost" type="button" data-close>Cancelar</button></div></div></div>`);
+  $("#tbGo").addEventListener("click", async () => {
+    const b = $("#tbGo"); b.disabled = true;
+    try {
+      const r = await api("/api/results", {action: "tiebreakManual", mid, map: $("#tbMap").value.trim() || null, date: $("#tbDate").value || "", note: $("#tbNote").value, reserve: $("#tbRes").checked});
+      closeModal(); audit(`${r.reserved ? "Reservó" : "Creó"} el desempate de F${m.fecha} ${TM(m.a).name} vs ${TM(m.b).name}`);
+      toast(r.reserved ? "Desempate reservado." : "Desempate creado."); renderAdminSoon();
+    } catch (er) { toast(er.message); b.disabled = false; }
+  });
+}
+
+/* ===== Auditoría de puntos históricos (solo lectura; el respaldo se guarda aparte) ===== */
+async function openStandingsAudit() {
+  if (!isUltra()) { toast("Esto lo hace ultra staff."); return; }
+  modal(`<div class="box cut fx-box"><div class="bh"><div><div class="eyebrow">Ultra staff · Clasificación</div><h3>Auditar puntos históricos</h3></div><button class="x" data-close aria-label="Cerrar">×</button></div><div class="bb" id="auBody"><p class="muted">Calculando…</p></div></div>`);
+  const body = $("#auBody");
+  try {
+    const a = await api("/api/standings-audit", {action: "preview"});
+    if (!body.isConnected) return;
+    const sg = n => (n > 0 ? "+" : "") + n;
+    const rows = a.diff.slice().sort((x, y) => x.newPos - y.newPos).map(d => `<tr><td>${img(d.k)} ${esc(TM(d.k).name)}</td><td class="mono">${d.oldPts} <small class="muted">(${d.oldPos}°)</small></td><td class="mono"><b>${d.newPts}</b> <small class="muted">(${d.newPos}°)</small></td><td class="mono" style="color:${d.delta > 0 ? "var(--win)" : d.delta < 0 ? "var(--loss)" : "inherit"}">${sg(d.delta)}</td></tr>`).join("");
+    const iss = a.issues.map(i => `<li><b>${esc(i.type)}</b>${i.fecha ? ` · F${i.fecha}` : ""}${i.a ? ` · ${esc(TM(i.a).name)}${i.b ? " vs " + esc(TM(i.b).name) : ""}` : ""}: ${esc(i.text)}</li>`).join("");
+    body.innerHTML = `<p class="adm-note">La tabla ya se calcula con los resultados de cada enfrentamiento (fecha ganada 3, perdida 1). Esta vista compara con el sistema anterior, que daba puntos por mapa. <b>No modifica nada.</b> ${a.series} enfrentamientos, ${a.playedMaps} mapas jugados, ${a.changed} equipos con cambios.</p>
+      <div class="tbl-wrap"><table class="st"><thead><tr><th>Equipo</th><th>Antes</th><th>Ahora (oficial)</th><th>Dif.</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <h4>Revisar a mano (${a.issues.length})</h4>${iss ? `<ul class="adm-note">${iss}</ul>` : '<p class="adm-note">Sin problemas detectados.</p>'}
+      ${a.legacyLossZero ? `<p class="adm-note">${a.legacyLossZero} mapas perdidos valían 0 en el sistema anterior.</p>` : ""}
+      <div class="rowbtns"><button class="btn gold" id="auSave" type="button">Guardar respaldo y registrar la revisión</button><button class="btn ghost" type="button" data-close>Cerrar</button></div>`;
+    $("#auSave").addEventListener("click", async () => {
+      const b = $("#auSave"); b.disabled = true;
+      try { const r = await api("/api/standings-audit", {action: "backup", note: "Revisión desde el panel"}); audit(`Guardó el respaldo de clasificación ${r.id}`); toast("Respaldo guardado. No se modificó ningún resultado."); b.textContent = "Respaldo guardado"; }
+      catch (er) { toast(er.message); b.disabled = false; }
+    });
+  } catch (er) { if (body.isConnected) body.innerHTML = `<p class="adm-note" role="alert">${esc(er.message)}</p>`; }
+}
+
+/* ===== Configuración del pago de inscripción (Ultra Staff) ===== */
+async function openPaymentConfig() {
+  if (!isUltra()) { toast("Esto lo hace ultra staff."); return; }
+  modal(`<div class="box cut"><div class="bh"><div><div class="eyebrow">Ultra staff · Inscripciones</div><h3>Pago de inscripción</h3></div><button class="x" data-close aria-label="Cerrar">×</button></div><div class="bb" id="pcBody"><p class="muted">Cargando…</p></div></div>`);
+  const body = $("#pcBody");
+  try {
+    const {payment: c} = await api("/api/recruitment", {action: "paymentConfig"});
+    if (!body.isConnected) return;
+    body.innerHTML = `<div class="fgrid">${fld("Importe (entero)", `<input id="pcAmt" type="number" min="1" step="1" value="${c.amount}">`)}${fld("Moneda (3 letras)", `<input id="pcCur" maxlength="3" value="${esc(c.currency)}">`)}
+      ${fld("Alias de transferencia", `<input id="pcAlias" maxlength="60" value="${esc(c.methods.alias.value)}">`)}${fld("Enlace de PayPal", `<input id="pcPp" maxlength="200" value="${esc(c.methods.paypal.url)}" placeholder="https://paypal.me/...">`)}</div>
+      <label class="chk"><input type="checkbox" id="pcMp" ${c.methods.mercadopago.enabled ? "checked" : ""}>Mostrar "Pagar con Mercado Pago"</label>
+      <label class="chk"><input type="checkbox" id="pcAliasOn" ${c.methods.alias.enabled ? "checked" : ""}>Mostrar transferencia por alias</label>
+      <label class="chk"><input type="checkbox" id="pcPpOn" ${c.methods.paypal.enabled ? "checked" : ""}>Mostrar PayPal</label>
+      ${fld("Instrucciones", `<textarea id="pcIns" rows="3" maxlength="1500">${esc(c.instructions)}</textarea>`)}${fld("Condiciones de inscripción", `<textarea id="pcCon" rows="3" maxlength="1500">${esc(c.conditions)}</textarea>`)}
+      ${fld("Política de devolución aprobada (vacío = no se muestra)", `<textarea id="pcRef" rows="3" maxlength="1500">${esc(c.refundPolicy)}</textarea>`)}${fld("Contacto del staff (texto o enlace https)", `<input id="pcContact" maxlength="300" value="${esc(c.contact)}">`)}
+      <p class="adm-note">Solo se muestran a los jugadores los métodos activados. Lo que dejes vacío no se muestra.</p>
+      <div class="rowbtns"><button class="btn gold" id="pcSave" type="button">Guardar</button><button class="btn ghost" type="button" data-close>Cancelar</button></div>`;
+    $("#pcSave").addEventListener("click", async () => {
+      const b = $("#pcSave"); b.disabled = true;
+      try {
+        await api("/api/recruitment", {action: "paymentConfig", config: {amount: +$("#pcAmt").value, currency: $("#pcCur").value, methods: {mercadopago: {enabled: $("#pcMp").checked}, alias: {enabled: $("#pcAliasOn").checked, value: $("#pcAlias").value}, paypal: {enabled: $("#pcPpOn").checked, url: $("#pcPp").value}}, instructions: $("#pcIns").value, conditions: $("#pcCon").value, refundPolicy: $("#pcRef").value, contact: $("#pcContact").value}});
+        closeModal(); toast("Configuración del pago guardada.");
+      } catch (er) { toast(er.message); b.disabled = false; }
+    });
+  } catch (er) { if (body.isConnected) body.innerHTML = `<p class="adm-note" role="alert">${esc(er.message)}</p>`; }
+}
+
+/* ===== EVENTOS DE TEMPORADA (Navidad): solo Ultra Staff ===== */
+async function openSeasonEvent() {
+  if (!isUltra()) { toast("Esto lo hace ultra staff."); return; }
+  modal(`<div class="box cut"><div class="bh"><div><div class="eyebrow">Ultra staff · Identidad</div><h3>EVENTOS DE TEMPORADA</h3><div class="muted" style="font-size:14px">ONYX CHRISTMAS 2026 — THE SEASON OF LEGENDS</div></div><button class="x" data-close aria-label="Cerrar">×</button></div><div class="bb" id="seBody"><p class="muted">Cargando…</p></div></div>`);
+  const body = $("#seBody");
+  try {
+    const r = await fetch("/api/season-event", {cache: "no-store"}), d = await r.json(), c = d.config;
+    if (!body.isConnected) return;
+    const chk = (id, label, on) => `<label class="chk"><input type="checkbox" id="${id}" ${on ? "checked" : ""}>${label}</label>`;
+    body.innerHTML = `<p class="adm-note">Estado ahora: <b>${d.active ? "ACTIVA" : "apagada"}</b>. Las fechas son hora de Buenos Aires. Al pasar la fecha de fin, la página vuelve sola a su apariencia original. No se modifican usuarios, equipos, perfiles, tienda ni resultados.</p>
+      ${chk("seOn", "Activar Navidad", c.enabled)}
+      <div class="fgrid">${fld("Inicio (vacío = apenas se active)", `<input id="seFrom" type="datetime-local" value="${esc(c.from)}">`)}${fld("Fin", `<input id="seTo" type="datetime-local" value="${esc(c.to)}">`)}
+      ${fld("Intensidad de partículas: <span id='seIntV'>" + c.intensity + "</span>", `<input id="seInt" type="range" min="0" max="100" value="${c.intensity}">`)}</div>
+      ${chk("seSnow", "Nieve", c.snow)}${chk("seLogo", "Logo navideño (escarcha y destellos)", c.logo)}${chk("seLights", "Luces animadas", c.lights)}${chk("seGar", "Guirnaldas", c.garlands)}${chk("seAur", "Aurora boreal discreta", c.aurora)}${chk("sePart", "Partículas doradas", c.particles)}${chk("seDisc", "Decoración más discreta en paneles de gestión", c.discreetAdmin)}
+      <div class="rowbtns"><button class="btn gold" id="seSave" type="button">Guardar</button><button class="btn" id="sePrev" type="button">Previsualizar</button><button class="btn danger" id="seReset" type="button">Restaurar identidad original</button><button class="btn ghost" type="button" data-close>Cerrar</button></div>`;
+    $("#seInt").addEventListener("input", () => { $("#seIntV").textContent = $("#seInt").value; });
+    const read = () => ({enabled: $("#seOn").checked, from: $("#seFrom").value, to: $("#seTo").value, intensity: +$("#seInt").value, snow: $("#seSnow").checked, logo: $("#seLogo").checked, lights: $("#seLights").checked, garlands: $("#seGar").checked, aurora: $("#seAur").checked, particles: $("#sePart").checked, discreetAdmin: $("#seDisc").checked});
+    $("#sePrev").addEventListener("click", () => window.open("/?xmasPreview=1", "_blank", "noopener"));
+    $("#seSave").addEventListener("click", async () => {
+      try { const o = await api("/api/season-event", {config: read()}); audit(`Configuró Navidad (${o.config.enabled ? "activada" : "apagada"})`); toast(o.active ? "Navidad activa." : "Guardado. Ahora está apagada."); closeModal(); }
+      catch (er) { toast(er.message); }
+    });
+    $("#seReset").addEventListener("click", async () => {
+      if (!confirm("¿Restaurar la identidad original? Se apaga la Navidad en todo el sitio.")) return;
+      try { await api("/api/season-event", {action: "reset"}); toast("Identidad original restaurada."); closeModal(); } catch (er) { toast(er.message); }
+    });
+  } catch (er) { if (body.isConnected) body.innerHTML = `<p class="adm-note" role="alert">${esc(er.message)}</p>`; }
+}
 async function createSeason(from) {
   const F=S.fx,dates=planDates(F.plan,F),rows=[];
   F.plan.forEach((round,i)=>round.ms.forEach(([a,b],j)=>{
@@ -5509,7 +5674,7 @@ document.addEventListener("click", async e => {
       const retry=(state && state!=="sent" && state!=="joined" || kind==="invite" && !state);
       return `<p data-delivery><b>${kind==="invite"?"Invitación":"Comprobante"}</b> · <span>${esc(({joined:"Jugador incorporado",expired:"Vencida"})[state] || deliveryLabels[state] || "Sin enviar")}</span> ${retry?`<button class="btn sm ghost" data-redeliver="${kind}" data-id="${esc(r.id)}" data-legacy="${!r.discordId && !/^\d+$/.test(r.id)}">Reintentar envío</button>`:""}</p>`;
     };
-    const cards = data.rows.map(r=>`<article class="rec-card" data-state="${esc(r.status || "pending")}"><header><div><small>${esc(r.discord)} · ${esc(r.pais)}</small><h4>${esc(r.riot)}</h4></div><b>${esc(r.principal)}</b></header><dl>${detail("Rango actual",r.rango)}${detail("Peak elo",r.peak)}${detail("Rol secundario",r.secundario)}${detail("Abierto a otros roles",r.flex)}${detail("Agentes",r.agentes)}${detail("Disponibilidad",r.horarios)}${staff?detail("Por qué ficharlo",r.motivo)+detail("Se postula a capitán",r.capitan)+detail(r.feeCurrency==="ARS"?"Declara haber pagado la inscripción":"Declaración anterior (US$ 2)",r.pago)+detail("Dudas",r.dudas)+detail("Sugerencias",r.sugerencias):""}</dl>${staff?`<p><b data-decision-status>${states[r.status] || "Pendiente"}</b> · ${r.source==="web"?"Web":"Discord"}</p>${deliveryLine(r,"invite")}${deliveryLine(r,"receipt")}${!r.status || r.status==="pending"?`<div class="rowbtns"><button class="btn sm gold" data-decision="approve" data-id="${esc(r.id)}">Aceptar postulación</button><button class="btn sm ghost" data-decision="reject" data-id="${esc(r.id)}">Rechazar</button></div>`:""}<div class="rowbtns">${r.receiptMessage && /^\d+$/.test(r.receiptMessage) && /^\d+$/.test(r.receiptChannel)?`<a class="btn sm" target="_blank" rel="noopener" href="https://discord.com/channels/1550607388267122788/${r.receiptChannel}/${r.receiptMessage}">Abrir comprobante en Discord</a>`:""}${isUltra() && r.id.startsWith("web_") && !r.discordId?`<button class="btn sm" data-bind-legacy="${esc(r.id)}">Vincular Discord anterior</button>`:""}<strong data-payment-status>${esc(r.accessState==="joined"?"Jugador incorporado":r.paid?"Pago verificado":({pending:"Pago pendiente",submitted:"Comprobante enviado",review:"Pago en revisión",rejected:"Pago rechazado"})[r.paymentState]||"Pendiente")} · ${esc(r.method||"")}</strong>${r.status==="approved" && !r.paid && r.receiptState==="sent" && r.paymentState!=="rejected"?`<button class="btn sm" data-payment="${esc(r.id)}" data-hash="${esc(r.receiptHash||"")}" data-verify="yes">Verificar pago</button><button class="btn sm ghost" data-payment="${esc(r.id)}" data-hash="${esc(r.receiptHash||"")}" data-verify="no">Rechazar comprobante</button>`:""}</div>` :`<strong>Agente libre · ${fmt(r.value)} ONYX Coins</strong>`}</article>`).join("");
+    const cards = data.rows.map(r=>`<article class="rec-card" data-state="${esc(r.status || "pending")}"><header><div><small>${esc(r.discord)} · ${esc(r.pais)}</small><h4>${esc(r.riot)}</h4></div><b>${esc(r.principal)}</b></header><dl>${detail("Rango actual",r.rango)}${detail("Peak elo",r.peak)}${detail("Rol secundario",r.secundario)}${detail("Abierto a otros roles",r.flex)}${detail("Agentes",r.agentes)}${detail("Disponibilidad",r.horarios)}${staff?detail("Por qué ficharlo",r.motivo)+detail("Se postula a capitán",r.capitan)+detail(r.feeCurrency==="ARS"?"Declara haber pagado la inscripción":"Declaración anterior (US$ 2)",r.pago)+detail("Dudas",r.dudas)+detail("Sugerencias",r.sugerencias):""}</dl>${staff?`<p><b data-decision-status>${states[r.status] || "Pendiente"}</b> · ${r.source==="web"?"Web":"Discord"}</p><p class="muted" style="font-size:13px">Pago: ${r.paid?"verificado":"sin verificar"} · Discord: ${r.discordId||/^\d+$/.test(r.id)?"vinculado":"sin vincular"} · Servidor: ${r.accessState==="joined"?"miembro confirmado":"ingreso pendiente"} · Habilitación competitiva: ${r.status==="approved"&&r.paid?"sí":"no"}</p>${deliveryLine(r,"invite")}${deliveryLine(r,"receipt")}${!r.status || r.status==="pending"?`<div class="rowbtns"><button class="btn sm gold" data-decision="approve" data-id="${esc(r.id)}">Aceptar postulación</button><button class="btn sm ghost" data-decision="reject" data-id="${esc(r.id)}">Rechazar</button></div>`:""}<div class="rowbtns">${r.receiptMessage && /^\d+$/.test(r.receiptMessage) && /^\d+$/.test(r.receiptChannel)?`<a class="btn sm" target="_blank" rel="noopener" href="https://discord.com/channels/1550607388267122788/${r.receiptChannel}/${r.receiptMessage}">Abrir comprobante en Discord</a>`:""}${isUltra() && r.id.startsWith("web_") && !r.discordId?`<button class="btn sm" data-bind-legacy="${esc(r.id)}">Vincular Discord anterior</button>`:""}<strong data-payment-status>${esc(r.accessState==="joined"?"Jugador incorporado":r.paid?"Pago verificado":({pending:"Pago pendiente",submitted:"Comprobante enviado",review:"Pago en revisión",rejected:"Pago rechazado"})[r.paymentState]||"Pendiente")} · ${esc(r.method||"")}</strong>${r.status!=="rejected" && !r.paid && r.receiptState==="sent" && r.paymentState!=="rejected"?`<button class="btn sm" data-payment="${esc(r.id)}" data-hash="${esc(r.receiptHash||"")}" data-verify="yes">Verificar pago</button><button class="btn sm ghost" data-payment="${esc(r.id)}" data-hash="${esc(r.receiptHash||"")}" data-verify="no">Rechazar comprobante</button>`:""}</div>` :`<strong>Agente libre · ${fmt(r.value)} ONYX Coins</strong>`}</article>`).join("");
     body.innerHTML = `<div class="rec-filters"><label>Buscar jugador<input type="search" id="recSearch" placeholder="Discord, Riot ID, rol o rango"></label>${staff?'<label>Estado<select id="recState"><option value="">Todos</option><option value="pending">Pendientes</option><option value="approved">Aprobadas</option><option value="rejected">Rechazadas</option></select></label>':'<a class="btn" href="postular.html">Postularme</a>'}</div>` + cards + '<p id="recEmpty" hidden>No hay fichas para esta búsqueda.</p>';
     const filter = () => {
       const q=$("#recSearch").value.trim().toLocaleLowerCase(), state=$("#recState")?.value || "";

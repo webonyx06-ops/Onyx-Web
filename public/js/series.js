@@ -1,3 +1,5 @@
+// Puntos oficiales por enfrentamiento (BO3): ganar la fecha 3, perderla 1. Un mapa suelto o una serie incompleta: 0.
+globalThis.onyxPoints = Object.freeze({ win: 3, loss: 1 });
 // One result per date and pairing. Keep map rounds separate from series wins.
 globalThis.onyxSeries = function onyxSeries(matches) {
   const groups = new Map();

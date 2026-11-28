@@ -1,0 +1,62 @@
+/* ONYX CHRISTMAS 2026 — THE SEASON OF LEGENDS · ambientación global.
+   Todo queda apagado salvo que el motor (season-fx.mjs) marque html[data-xmas="on"] y html.xm-on.
+   Se mantienen el negro y el dorado institucionales: rojo bordó, verde esmeralda, nieve, plata y azul hielo solo acompañan. */
+html[data-xmas="on"]{--xm-red:#8a1f35;--xm-green:#0f3d2e;--xm-snow:#f4f8ff;--xm-silver:#c9d1dc;--xm-ice:#8fd3ff;--xm-warm:#f5c66b}
+.xm-layer,.xm-fx-btn,.xm-fx-panel,.xm-banner,.xm-intro{display:none}
+html.xm-on .xm-layer{display:block;position:fixed;inset:0;z-index:58;pointer-events:none;overflow:hidden}
+.xm-canvas{position:absolute;inset:0;width:100%;height:100%}
+.xm-aurora{position:absolute;inset:-20% -10% auto;height:55%;opacity:.16;mix-blend-mode:screen;filter:blur(40px);
+  background:radial-gradient(40% 60% at 25% 40%,#2fd6a0 0,transparent 70%),radial-gradient(35% 55% at 60% 30%,var(--xm-ice) 0,transparent 70%),radial-gradient(30% 50% at 85% 45%,#9a63ff 0,transparent 70%);animation:xm-aurora 18s ease-in-out infinite alternate}
+.xm-frost{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 50%,transparent 62%,rgba(143,211,255,.07) 82%,rgba(235,247,255,.13) 100%);animation:xm-frost 9s ease-in-out infinite alternate}
+.xm-garland{position:absolute;top:0;left:0;right:0;height:26px}
+.xm-garland svg{display:block;overflow:visible}
+.xm-wire{fill:none;stroke:#2c3a33;stroke-width:2}
+.xm-bulb{fill:var(--c,#f5c66b);filter:drop-shadow(0 0 5px var(--c,#f5c66b));opacity:.25;animation:xm-glow 2.8s ease-in-out calc(var(--i)*.14s) infinite}
+.xm-bulb[data-c="0"]{--c:#ff5a6e}.xm-bulb[data-c="1"]{--c:#f5c66b}.xm-bulb[data-c="2"]{--c:#4fd69a}.xm-bulb[data-c="3"]{--c:#8fd3ff}
+html.xm-no-lights .xm-bulb{animation:none;opacity:.8;filter:none}
+html.xm-no-garland .xm-garland,html.xm-no-aurora .xm-aurora{display:none}
+html.xm-discreet .xm-aurora{opacity:.06}html.xm-discreet .xm-garland{opacity:.5}html.xm-discreet .nv-tree,html.xm-discreet .nv-gift,html.xm-discreet .xm-banner{display:none}
+/* Ambiente: iluminación cálida y bordes sutiles (sin cambiar la distribución ni los colores base) */
+html.xm-on body{background-image:radial-gradient(60% 40% at 12% 0,rgba(245,198,107,.06),transparent 70%),radial-gradient(50% 40% at 92% 0,rgba(138,31,53,.08),transparent 70%)}
+html.xm-on header{border-bottom-color:rgba(245,198,107,.28)}
+html.xm-on :where(.box,.card,.rec-card,#sheet,.panel){box-shadow:inset 0 1px 0 rgba(245,198,107,.14)}
+html.xm-on .btn:where(.gold,.primary):hover{box-shadow:0 0 18px rgba(245,198,107,.35)}
+html.xm-on .btn{transition:transform .18s,box-shadow .2s,filter .2s}
+/* Encabezado de la portada */
+html.xm-on .xm-banner{display:flex;flex-direction:column;gap:2px;margin-bottom:12px;padding-left:12px;border-left:3px solid var(--xm-warm)}
+.xm-banner span{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--xm-ice)}.xm-banner strong{font:800 clamp(18px,2.4vw,26px)/1.1 inherit;letter-spacing:.08em;color:var(--xm-warm)}
+/* Logo: se conserva el original (11 estrellas); se suman escarcha, reflejos y destellos por encima */
+html.xm-on:not(.xm-no-logo) .xm-logo{position:relative}
+html.xm-on:not(.xm-no-logo) .xm-logo img{filter:drop-shadow(0 0 7px rgba(245,198,107,.35))}
+html.xm-on:not(.xm-no-logo) .xm-logo::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(235,247,255,.5),transparent 26%);mix-blend-mode:screen;border-radius:inherit}
+.xm-glints{display:none}
+html.xm-on:not(.xm-no-logo) .xm-glints{display:block;position:absolute;inset:0;pointer-events:none}
+.xm-glints i{position:absolute;width:9px;height:9px;background:#fff6d6;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);opacity:0;animation:xm-glint 4s ease-in-out infinite}
+.xm-glints i:nth-child(1){left:18%;top:12%}.xm-glints i:nth-child(2){left:72%;top:20%;animation-delay:1.1s}.xm-glints i:nth-child(3){left:46%;top:58%;animation-delay:2.2s}.xm-glints i:nth-child(4){left:84%;top:66%;animation-delay:3s}
+/* Presentación breve, no bloquea la página */
+html.xm-on:not(.xm-still) .xm-intro{display:grid;place-items:center;gap:12px;align-content:center;position:fixed;inset:0;z-index:300;pointer-events:none;background:radial-gradient(circle,rgba(7,6,11,.88),rgba(7,6,11,.96));animation:xm-intro 3.2s ease-in-out both}
+.xm-intro img{width:min(46vw,260px);filter:drop-shadow(0 0 24px rgba(245,198,107,.55));animation:xm-logo 3.2s ease-out both}.xm-intro b{color:var(--xm-warm);letter-spacing:.22em;font-size:clamp(11px,2vw,16px);text-align:center;padding:0 16px}
+/* Árbol y regalo (SVG), ramas y esferas con reflejos que se mueven */
+.nv-tree svg{overflow:visible}.nv-star{transform-origin:32px 8px;animation:xm-twinkle 2.6s ease-in-out infinite}.nv-ball{animation:xm-ball 5s ease-in-out infinite}.nv-ball:nth-of-type(2){animation-delay:-1.6s}
+/* Ajuste de ambientación */
+html.xm-on .xm-fx-btn{display:block;position:fixed;left:14px;bottom:44px;z-index:62;font:600 12px/1 inherit;padding:8px 12px;border-radius:999px;border:1px solid rgba(245,198,107,.4);background:rgba(15,14,22,.85);color:var(--xm-warm);cursor:pointer}
+html.xm-on .xm-fx-panel:not([hidden]){display:grid;gap:8px;position:fixed;left:14px;bottom:84px;z-index:63;width:min(280px,calc(100vw - 28px));padding:14px;border-radius:14px;border:1px solid rgba(245,198,107,.35);background:#100e17;color:#efedf7;font-size:14px}
+.xm-fx-panel small{color:#a19cb4}.xm-fx-panel label{display:flex;gap:8px;align-items:center;cursor:pointer}
+/* Transiciones entre secciones (rápidas, sin esperas artificiales) */
+html.xm-on:not(.xm-still) main>section.view{animation:xm-in .28s ease-out both}
+/* Modo rendimiento y movimiento reducido: versiones simples y estáticas */
+html[data-xmas-mode="performance"] .xm-frost,html[data-xmas-mode="performance"] .xm-glints i{animation:none}
+html[data-xmas-mode="performance"] .xm-bulb{animation-duration:5s}
+html.xm-still .xm-aurora,html.xm-still .xm-frost,html.xm-still .xm-bulb,html.xm-still .xm-glints i,html.xm-still .nv-star,html.xm-still .nv-ball{animation:none}
+html.xm-still .xm-bulb{opacity:.85}html.xm-still .xm-glints i{opacity:.7}
+@media(max-width:700px){.xm-garland{height:20px}.xm-aurora{display:none}.xm-banner strong{font-size:17px}}
+@media(prefers-reduced-motion:reduce){.xm-aurora,.xm-frost,.xm-bulb,.xm-glints i,.nv-star,.nv-ball{animation:none!important}.xm-intro{display:none!important}}
+@keyframes xm-glow{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes xm-aurora{from{transform:translateX(-4%) scale(1)}to{transform:translateX(4%) scale(1.08)}}
+@keyframes xm-frost{from{opacity:.6}to{opacity:1}}
+@keyframes xm-glint{0%,70%,100%{opacity:0;transform:scale(.4) rotate(0)}85%{opacity:1;transform:scale(1) rotate(45deg)}}
+@keyframes xm-twinkle{0%,100%{opacity:.75;transform:scale(1)}50%{opacity:1;transform:scale(1.18)}}
+@keyframes xm-ball{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+@keyframes xm-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes xm-intro{0%{opacity:0}18%,72%{opacity:1}100%{opacity:0}}
+@keyframes xm-logo{0%{transform:scale(.86);opacity:0}30%{opacity:1}100%{transform:scale(1.04)}}
