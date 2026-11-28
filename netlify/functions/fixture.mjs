@@ -3,6 +3,7 @@ import { initAdmin, admin } from "../lib/admin.mjs";
 import { json, readBody, whoIs } from "../lib/auth.mjs";
 import { teamKeysFrom } from "../lib/league.mjs";
 import { patchSnapshot } from "../lib/publish.mjs";
+import { validateFixed } from "../lib/fixture-gen.mjs";
 
 const hash = value => createHash("sha256").update(value).digest("hex");
 const fail = (status,message) => {throw Object.assign(new Error(message),{status});};
@@ -31,6 +32,14 @@ export async function addFixture(db,me,body) {
     const existing = matchSnap.docs.map(d=>({...d.data(),ref:d.ref}));
     const occupied = new Set(existing.map(m=>Number(m.fecha)));
     const credited = new Set((cfg.data()?.credited || []).map(Number));
+    if(mode==="auto" && body.strict===true){ // una vuelta: ningún cruce repetido contra lo ya cargado
+      const byF = new Map();
+      const add = (f,a,b) => { if(!a || !b || a===b) return; const s = byF.get(f) || new Set(); s.add([a,b].sort().join("~")); byF.set(f,s); };
+      existing.filter(m=>m.leg!=="desempate").forEach(m=>add(Number(m.fecha),m.a,m.b));
+      rows.forEach(r=>add(r.fecha,r.a,r.b));
+      const check = validateFixed([...teams],[...byF].map(([fecha,set])=>({fecha,pairs:[...set].map(x=>x.split("~"))})));
+      if(!check.ok) fail(409,check.errors.slice(0,3).join(" "));
+    }
     const ids = [],updates = [],created = [];
     for(const [i,row] of rows.entries()){
       const {fecha,a,b,date,leg} = row || {};

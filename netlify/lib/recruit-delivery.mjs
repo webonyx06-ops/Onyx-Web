@@ -30,7 +30,7 @@ export async function saveReceipt(db,id,user,file,method) {
   const ref=db.doc("recruits/"+id), job=jobRef(db,"receipt",id);
   return db.runTransaction(async tx=>{
     const [r,j]=await tx.getAll(ref,job),row=r.data(),prev=j.data();
-    if(!row || (row.discordId||id)!==user.id || row.status!=="approved")throw error(403,"No hay una postulación habilitada para esa cuenta.");
+    if(!row || (row.discordId||id)!==user.id || row.status==="rejected")throw error(403,"No hay una postulación habilitada para esa cuenta.");
     const proof=db.doc("receipthashes/"+file.hash);
     const seen=(await tx.get(proof)).data();
     if(seen && (seen.id!==id || prev?.hash!==file.hash) || row.paymentState==="rejected" && prev?.hash===file.hash)throw error(409,"Este comprobante ya fue presentado.");

@@ -3,6 +3,7 @@ import { TEAM_DEF, TEAM_KEYS, parseLocal, build, legSort } from "./league.mjs";
 const KEY_OK = /^[a-z0-9]{2,20}$/;
 import { listColl, loadLeague, loadMatches, loadSnapshot } from "./fsrest.mjs";
 import { patchSnapshot } from "./publish.mjs";
+import { syncTiebreaks } from "./tiebreak-admin.mjs";
 import { env, sendMessage } from "./discord.mjs";
 import * as E from "./embeds.mjs";
 
@@ -205,18 +206,25 @@ export async function runTick(db, { now = Date.now(), force = false } = {}) {
   if (locked) return { skipped: "Ya había una revisión en curso." };
 
   const st = (await stRef.get()).data() || {};
-  const state = { init: !!st.init, rv: st.rv || 1, sent: st.sent || {}, mapsSent: st.mapsSent || {}, results: st.results || {}, seenPlayed: st.seenPlayed || {}, draws: st.draws || [], transfers: st.transfers || [], log: st.log || [] };
+  const state = { init: !!st.init, rv: st.rv || 1, sent: st.sent || {}, mapsSent: st.mapsSent || {}, results: st.results || {}, seenPlayed: st.seenPlayed || {}, draws: st.draws || [], transfers: st.transfers || [], tb: st.tb || [], log: st.log || [] };
   const log = [];
   try {
+    // Si una serie quedó 1-1 y nadie creó el tercer partido (p. ej. se cerró el panel), lo crea acá. Un error no frena los avisos.
+    try { const r = await syncTiebreaks(db, { staff: true, uid: "bot" }); if (r.created.length || r.removed.length) await patchSnapshot(db, [...r.created, ...r.removed].map((id) => "matches/" + id)); } catch (e) { log.unshift({ at: now, ok: false, txt: `Desempates automáticos: ${String(e.message || e).slice(0, 120)}` }); }
     const rawMatches = await loadMatches();
     const ms = Object.entries(rawMatches).map(([id, m]) => ({ ...m, id, fecha: +m.fecha || 1 })).filter((m) => m.a && m.b && m.a !== m.b && KEY_OK.test(m.a) && KEY_OK.test(m.b));
     const recent = async (coll) => (await db.collection(coll).where("at", ">", now - 3 * 24 * H).get()).docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.at || 0) - (b.at || 0));
     const [draws, transfers] = await Promise.all([recent("draws"), recent("transfers")]);
     const series = seriesOf(ms), allPlayed = (s) => s.games.every((g) => g.status === "played");
+    const wonBy = (g) => (+g.ra > +g.rb ? g.a : g.b);
+    // 1-1 con solo dos partidos: provisional, todavía no es un resultado final
+    const provisional = (s) => s.games.length === 2 && allPlayed(s) && wonBy(s.games[0]) !== wonBy(s.games[1]);
+    const pendingDecider = (s) => s.games.some((g) => g.leg === "desempate" && g.status !== "played");
 
     // Primera vez: todo lo que ya existía se da por avisado (no repite resultados viejos).
     if (!state.init) {
       series.filter(allPlayed).forEach((s) => { state.results[s.key] = seriesScore(s); });
+      state.tb = series.filter(pendingDecider).map((s) => s.key);
       state.draws = draws.map((d) => d.id); state.transfers = transfers.map((t) => t.id); state.init = true; state.rv = 2;
       log.unshift({ at: now, ok: true, txt: "ONYX Bot empezó a vigilar la liga: los resultados, sorteos y fichajes anteriores no se publican." });
     }
@@ -274,7 +282,7 @@ export async function runTick(db, { now = Date.now(), force = false } = {}) {
 
     // 2) resultados: uno por cruce, cuando se jugaron la ida y la vuelta (espera 15 minutos para que el staff termine de cargar las stats)
     for (const s of series) {
-      if (!allPlayed(s)) { delete state.results[s.key]; delete state.seenPlayed[s.key]; continue; }
+      if (!allPlayed(s) || provisional(s)) { delete state.results[s.key]; delete state.seenPlayed[s.key]; continue; }
       const sc = seriesScore(s), prev = state.results[s.key];
       if (prev === sc) continue;
       if (prev == null) {
@@ -286,6 +294,17 @@ export async function runTick(db, { now = Date.now(), force = false } = {}) {
       const txt = s.games.map((g) => `${g.ra}-${g.rb}`).join(" / "), targets = [];
       if (cfg.general.results && cfg.channels.resultados) targets.push({ ch: cfg.channels.resultados, make: (L) => E.msg(E.seriesResultEmbed(L, liveSeries(L, s), corrected)), label: `${corrected ? "Resultado corregido" : "Resultado"} · F${s.f} ${s.a} vs ${s.b} · ${txt}` });
       if (cfg.team.result && !corrected) for (const k of [s.a, s.b]) if ((cfg.teams[k] || {}).partidos) targets.push({ ch: cfg.teams[k].partidos, make: (L) => E.teamResultMsg(L, liveSeries(L, s), k), label: `${k.toUpperCase()} · resultado · F${s.f}` });
+      if (!targets.length) { mark(); continue; }
+      targets.forEach((t, i) => jobs.push({ ...t, first: i === 0, mark: i === targets.length - 1 ? mark : () => {} }));
+    }
+
+    // 2b) desempate necesario: un aviso por enfrentamiento
+    for (const s of series) {
+      if (!pendingDecider(s)) continue;
+      if (state.tb.includes(s.key)) continue;
+      const mark = () => { state.tb.push(s.key); }, targets = [];
+      if (cfg.general.results && cfg.channels.resultados) targets.push({ ch: cfg.channels.resultados, make: (L) => E.msg(E.tiebreakEmbed(L, liveSeries(L, s))), label: `Desempate · F${s.f} ${s.a} vs ${s.b}` });
+      if (cfg.team.result) for (const k of [s.a, s.b]) if ((cfg.teams[k] || {}).partidos) targets.push({ ch: cfg.teams[k].partidos, make: (L) => E.msg(E.tiebreakEmbed(L, liveSeries(L, s))), label: `${k.toUpperCase()} · desempate · F${s.f}` });
       if (!targets.length) { mark(); continue; }
       targets.forEach((t, i) => jobs.push({ ...t, first: i === 0, mark: i === targets.length - 1 ? mark : () => {} }));
     }
@@ -323,7 +342,7 @@ export async function runTick(db, { now = Date.now(), force = false } = {}) {
 
     // limpieza
     for (const [k, at] of Object.entries(state.sent)) if (now - at > 21 * 24 * H) delete state.sent[k];
-    state.draws = state.draws.slice(-300); state.transfers = state.transfers.slice(-300);
+    state.tb = state.tb.slice(-300); state.draws = state.draws.slice(-300); state.transfers = state.transfers.slice(-300);
     const fullLog = [...log, ...state.log].slice(0, 60);
     await stRef.set({ ...state, log: fullLog, lockAt: 0, lastRun: now, lastSent: n, pending: Math.max(0, jobs.length - n), lastError: "" });
     return { sent: n, pending: Math.max(0, jobs.length - n), log };

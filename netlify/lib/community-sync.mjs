@@ -14,16 +14,18 @@ export async function membership(call,id){
 }
 const roleVars=["DISCORD_ROLE_PAID_ID","DISCORD_ROLE_PLAYER_ID","DISCORD_ROLE_VERIFIED_ID"];
 export async function syncRoles(db,call,row,player,member){
-  if(row?.status!=="approved" || !row.paid)fail(409,"Pago sin verificar.");
+  if(!row?.paid)fail(409,"Pago sin verificar.");
   const base=roleVars.map(k=>process.env[k]);
   if(base.some(r=>!snowflake(r))||new Set(base).size!==3)fail(409,"Configurá los tres IDs de roles distintos.");
   const config=(await db.doc("bot/config").get()).data()?.teams || {};
   const teamIds=Object.values(config).map(t=>t.role).filter(Boolean);
   if(teamIds.some(r=>base.includes(r)))fail(409,"Los roles de equipo deben ser distintos de los roles de acceso.");
   const target=config[player?.team]?.role;
-  const desired=target?[...base,target]:base;
+  // Pago verificado → "Pago Verificado". Solo con la solicitud aprobada además: Player, Verificado y el rol del equipo.
+  const approved=row.status==="approved";
+  const desired=approved?(target?[...base,target]:base):[base[0]];
   const add=desired.filter(r=>!member.roles.includes(r));
-  const remove=member.roles.filter(r=>teamIds.includes(r)&&r!==target);
+  const remove=member.roles.filter(r=>teamIds.includes(r)&&(!approved||r!==target));
   if(add.length || remove.length){
     const bot=await call("GET","/users/@me");
     const self=await membership(call,bot.id),roles=await call("GET","/guilds/"+guild+"/roles");
@@ -107,11 +109,11 @@ export async function work(db,key,{call=api,now=Date.now,manual=false}={}){
   try{
     if(env().guildId!==guild)fail(409,"Revisá DISCORD_GUILD_ID.");
     const player=(await db.doc("players/"+j.pid).get()).data() || (j.kind==="transfer"?{name:j.name}:null);
-    if(!player){await finish("done");return;}
-    const rid=j.rid || player.recruitId;
+    if(!player && j.kind!=="roles"){await finish("done");return;}
+    const rid=j.rid || player?.recruitId;
     const row=rid?(await db.doc("recruits/"+rid).get()).data():null;
-    if(((j.kind==="free" && rid)||j.kind==="roles") && (!row?.paid || row.status!=="approved")){await finish("done");return;}
-    const uid=row?.discordId || (snowflake(rid)?rid:player.discord);
+    if((j.kind==="free" && rid && (!row?.paid || row.status!=="approved")) || (j.kind==="roles" && !row?.paid)){await finish("done");return;}
+    const uid=row?.discordId || (snowflake(rid)?rid:player?.discord);
     let member;
     try {member=await membership(call,uid);}
     catch(e){if(j.kind==="roles" || e.status!==403)throw e;member=null;}

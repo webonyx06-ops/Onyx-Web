@@ -5,6 +5,7 @@ import { signupLimit } from "../lib/coaching.mjs";
 import { patchSnapshot } from "../lib/publish.mjs";
 import { decideApplication, readAnswers, submitApplication, validId } from "../lib/applications.mjs";
 import {handler as checkout} from "./inscripcion-pago.mjs";
+import {loadPayment,savePayment} from "../lib/payment-config.mjs";
 import {work} from "../lib/community-sync.mjs";
 import { identity } from "../lib/recruit-id.mjs";
 import { deliver,enqueue,receiptFile,saveReceipt,labels,reissueInvite,recoverInvites } from "../lib/recruit-delivery.mjs";
@@ -39,7 +40,8 @@ export default async function(req) {
       const legacy=own.exists?null:await db.collection("recruits").where("discordId","==",user.id).limit(1).get();
       const record=own.exists?own:legacy?.docs[0],r=record?.data();
       const job=r?(await db.doc("recruitjobs/invite_"+record.id).get()).data():null;
-      return json(200,{paymentOptions:r?.status==="approved" && !r.paid?{paypal:"https://paypal.me/zerinhoprogamer2005"}:null,user:{username:user.username},application:r?{id:record.id,status:r.status||"pending",riot:r.riot,receipt:r.receiptState,paymentState:r.paymentState,access:r.accessState,paid:!!r.paid,inviteState:r.inviteState||job?.state||null,inviteNote:labels[r.inviteState||job?.state]||null,canReinvite:r.status!=="rejected" && !r.joinedAt && r.inviteState!=="joined"}:null,
+      const pay=await loadPayment(db),canPay=!!r && r.status!=="rejected" && !r.paid;
+      return json(200,{payment:pay,paymentOptions:canPay?{paypal:pay.methods.paypal.enabled?pay.methods.paypal.url:null}:null,user:{username:user.username},application:r?{id:record.id,status:r.status||"pending",riot:r.riot,receipt:r.receiptState,paymentState:r.paymentState,access:r.accessState,paid:!!r.paid,inviteState:r.inviteState||job?.state||null,inviteNote:labels[r.inviteState||job?.state]||null,canReinvite:r.status!=="rejected" && !r.joinedAt && r.inviteState!=="joined"}:null,
         invite:r && r.status!=="rejected" && !r.joinedAt && job?.code && job.recipient===user.id && job.expires>Date.now()?"https://discord.gg/"+encodeURIComponent(job.code):null});
     }
     if (req.method === "GET") {
@@ -52,7 +54,8 @@ export default async function(req) {
       if(!user)return json(403,{error:"Conectá Discord."});
       const own=await db.doc("recruits/"+user.id).get();
       const r=own.exists?own.data():(await db.collection("recruits").where("discordId","==",user.id).limit(1).get()).docs[0]?.data();
-      if(!r || r.status!=="approved" || r.paid)return json(403,{error:"El pago requiere una postulación aceptada y pendiente de pago."});
+      if(!r || r.status==="rejected" || r.paid)return json(403,{error:"El pago requiere una postulación enviada y pendiente de pago."});
+      if(!(await loadPayment(db)).methods.mercadopago.enabled)return json(403,{error:"Mercado Pago no está disponible. Usá otro medio de pago."});
       return checkout(req);
     }
     if(body?.action==="receipt"){
@@ -96,6 +99,10 @@ export default async function(req) {
       });
       return json(200,{ok:true});
     }
+    if(body.action==="paymentConfig"){
+      if(!me.ultra)return json(403,{error:"Solo Ultra Staff."});
+      return json(200,{ok:true,payment:body.config===undefined?await loadPayment(db):await savePayment(db,me,body.config)});
+    }
     if (["approve","reject"].includes(body?.action)) {
       const pid = await decideApplication(db,body.id,body.action,me);
       
@@ -129,7 +136,7 @@ export default async function(req) {
     }
     if (body.action === "payment" && validId(body.id) && typeof body.paid === "boolean") {
       const pid=await decideApplication(db,body.id,body.paid?"verify":"denyReceipt",{...me,receiptHash:body.hash});
-      if(pid){await patchSnapshot(db,["players/"+pid]);await Promise.all([work(db,"roles_"+pid),work(db,"free_"+pid),deliver(db,"invite",body.id)]);}
+      if(pid){await patchSnapshot(db,["players/"+pid]);await Promise.all([work(db,"roles_"+pid),work(db,"free_"+pid),deliver(db,"invite",body.id)].map(p=>p.catch(e=>console.error("tras verificar el pago",e.message))));}
       return json(200,{ok:true});
     }
     if(["checkChannels","testChannel"].includes(body.action)){

@@ -3,6 +3,7 @@
 //   { action: "submit", mid, ra, rb, map, stats, img?, note? } → el capitán manda su resultado; si coincide con el del rival, se carga solo
 //   { action: "check", mid }         → staff: vuelve a comparar los dos envíos
 import { createTiebreak, stageEvidence } from "../lib/tiebreak.mjs";
+import { syncTiebreaks, createManualTiebreak } from "../lib/tiebreak-admin.mjs";
 import { initAdmin } from "../lib/admin.mjs";
 import { json, whoIs, readBody } from "../lib/auth.mjs";
 import { readScoreboard, mapToMatch, aiConfigured, AiError, parseDataUrl } from "../lib/scoreboard.mjs";
@@ -47,6 +48,16 @@ export default async (req) => {
       if (!who.captain || m.leg!=="desempate") return json(403,{error:"Solo capitanes del desempate."});
       const evidence=(await db.doc("resultimg/"+mid+"_"+team).get()).data();
       return json(200,{image:evidence?.staged ? evidence.data : null});
+    }
+    if (b.action === "syncTiebreaks") {
+      const r = await syncTiebreaks(db, who);
+      if (r.created.length || r.removed.length) { clearSnapshotCache(); await patchSnapshot(db, [...r.created, ...r.removed].map((id) => "matches/" + id)); }
+      return json(200, r);
+    }
+    if (b.action === "tiebreakManual") {
+      const r = await createManualTiebreak(db, who, { mid, map: b.map, date: b.date, note: b.note, reserve: b.reserve === true });
+      if (r.id) { clearSnapshotCache(); await patchSnapshot(db, ["matches/" + r.id]); }
+      return json(200, r);
     }
     if (b.action === "tiebreak") {
       const id = await createTiebreak(db,ms.ref,who);

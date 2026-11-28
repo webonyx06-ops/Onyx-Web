@@ -173,8 +173,16 @@ export function seriesResultEmbed(L, x, corrected) {
   const global = !top ? `Empate ${wins[s.a]}-${wins[s.b]}: cada uno ganó un partido.` : wins[lo] ? `**${tname(L, top)}** ganó ${wins[top]} a ${wins[lo]}.` : `**${tname(L, top)}** ganó los ${wins[top]} partidos.`;
   return { author: { name: `${corrected ? "Resultado corregido" : "Resultado"} · Fecha ${s.f} · Ida y vuelta` }, title: `${tname(L, s.a)} vs ${tname(L, s.b)}`, color: top ? hex(L.teams[top].c) : ONYX_COLOR,
     description: global, thumbnail: top ? thumb(top, L) : undefined,
-    fields: s.games.map((g, i) => ({ name: `${legOf(s, i)} · ${tname(L, g.a)} ${g.ra}-${g.rb} ${tname(L, g.b)}`, value: gameDetail(L, g), inline: false })),
+    fields: [...s.games.map((g, i) => ({ name: `${legOf(s, i)} · ${tname(L, g.a)} ${g.ra}-${g.rb} ${tname(L, g.b)}`, value: gameDetail(L, g), inline: false })),
+      ...(top ? [{ name: "Puntos de la fecha", value: `**${tname(L, top)}** +${globalThis.onyxPoints.win} · **${tname(L, lo)}** +${globalThis.onyxPoints.loss}`, inline: false }] : [])],
     footer: footer(L), timestamp: new Date().toISOString() };
+}
+// Aviso: la serie quedó 1-1 y se define con un tercer partido (los puntos se reparten recién al terminar).
+export function tiebreakEmbed(L, x) {
+  const s = asSeries(x), g = s.games.find((q) => q.leg === "desempate") || s.games[s.games.length - 1];
+  return { author: { name: `Desempate necesario · Fecha ${s.f}` }, title: `${tname(L, s.a)} vs ${tname(L, s.b)}`, color: ONYX_COLOR,
+    description: "Cada equipo ganó un partido (1-1). El enfrentamiento se define con un tercer partido: hasta entonces nadie suma puntos.",
+    fields: [{ name: "Tercer partido", value: `${gameWhen(g)}${g.map ? ` · 🗺️ ${g.map}` : ""}`, inline: false }, { name: "Puntos en juego", value: `Ganador de la fecha +${globalThis.onyxPoints.win} · perdedor +${globalThis.onyxPoints.loss}`, inline: false }], footer: footer(L) };
 }
 export function drawEmbed(L, d) {
   return { author: { name: `Sorteo de mapa${d.fecha ? " · Fecha " + d.fecha : ""}` }, title: `${tname(L, d.a)} vs ${tname(L, d.b)} se juega en ${d.map}`, color: ONYX_COLOR,

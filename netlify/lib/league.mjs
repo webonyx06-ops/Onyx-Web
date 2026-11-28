@@ -124,14 +124,14 @@ export function build(raw) {
     for (const m of series) {
       for (const [k,f,c,rf,rc] of [[m.a,m.ra,m.rb,m.roundA,m.roundB],[m.b,m.rb,m.ra,m.roundB,m.roundA]]) {
         const r=rows[k]; if (!r) continue;
-        r.rf+=rf; r.rc+=rc;
+        r.rf+=rf; r.rc+=rc; r.mg=(r.mg||0)+f; r.mp=(r.mp||0)+c;
         if (Math.max(f,c)!==2) continue;
-        r.pj++; r.pts+=f>c?3:1;
+        r.pj++; r.pts+=f>c?globalThis.onyxPoints.win:globalThis.onyxPoints.loss;
         const won = f > c, code = won ? (m.ot ? "VP" : "V") : (m.ot ? "DP" : "D"); r.form.push(code);
         if (code === "V") r.g++; else if (code === "VP") r.gp++; else if (code === "DP") r.pp++; else r.p++;
       }
     }
-    const arr = Object.values(rows); arr.forEach((r) => { r.dif = r.rf - r.rc; });
+    const arr = Object.values(rows); arr.forEach((r) => { r.dif = r.rf - r.rc; r.mg = r.mg || 0; r.mp = r.mp || 0; r.mdif = r.mg - r.mp; r.fg = r.g + r.gp; r.fp = r.pp + r.p; r.pct = r.pj ? Math.round(r.fg / r.pj * 100) : 0; });
     arr.sort((x, y) => y.pts - x.pts);
     const out = [];
     for (let i = 0; i < arr.length;) {
@@ -139,7 +139,7 @@ export function build(raw) {
       const g = arr.slice(i, j);
       if (g.length > 1) {
         const ks = new Set(g.map((r) => r.k));
-        series.forEach(m => { if (ks.has(m.a) && ks.has(m.b) && Math.max(m.ra,m.rb)===2) { rows[m.ra>m.rb?m.a:m.b].h2h+=3; rows[m.ra>m.rb?m.b:m.a].h2h+=1; } });
+        series.forEach(m => { if (ks.has(m.a) && ks.has(m.b) && Math.max(m.ra,m.rb)===2) { rows[m.ra>m.rb?m.a:m.b].h2h+=globalThis.onyxPoints.win; rows[m.ra>m.rb?m.b:m.a].h2h+=globalThis.onyxPoints.loss; } });
         g.sort((x, y) => { for (const [f, dir] of TIEBREAK) { const d = (y[f] - x[f]) * dir; if (d) return d; } return teams[x.k].order - teams[y.k].order; });
       }
       out.push(...g); i = j;
