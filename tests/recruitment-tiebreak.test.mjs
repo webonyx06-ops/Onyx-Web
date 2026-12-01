@@ -33,11 +33,16 @@ test("encuesta en canal autorizado, ficha pública, pago privado y reenvío", as
   await survey(i);
   const privateRow = db._get("recruits/"+id);
   assert.equal(!!privateRow.paid,false);
-  assert.deepEqual((await (await endpoint(new Request("https://example.test/api/recruitment"))).json()).rows,[]);
+  // un postulado figura como jugador libre apenas envía la encuesta, haya pagado o no (pero todavía no es fichable)
+  const listed=(await (await endpoint(new Request("https://example.test/api/recruitment"))).json()).rows;
+  assert.equal(listed.length,1);
+  const applicantPlayers=Object.values(db._coll("players"));
+  assert.equal(applicantPlayers.length,1); assert.equal(applicantPlayers[0].competitive,false); assert.equal(applicantPlayers[0].team,null); assert.equal(applicantPlayers[0].recruitId,id);
   assert.equal((await endpoint(request({action:"approve",id},"guest"))).status,403);
   const approved=await endpoint(request({action:"approve",id},"admin"));
   assert.equal(approved.status,200);
-  assert.deepEqual(db._coll("players"),{});await simulateDeliveredReceipt(db,id);
+  assert.equal(Object.keys(db._coll("players")).length,1,"aprobar sin pago no crea otra ficha");
+  assert.equal(Object.values(db._coll("players"))[0].competitive,false,"sin pago verificado sigue sin estar habilitado");await simulateDeliveredReceipt(db,id);
   assert.equal((await endpoint(request({...payment,hash:"proof"},"admin"))).status,200);
   const {pid}=db._get("recruits/"+id);
   assert.equal(db._get("players/"+pid).value,1500);
@@ -112,14 +117,14 @@ test("solicitud web, revisión privada y reintento sin alterar a un jugador fich
   assert.equal((await apply()).status,409);
   const [id]=Object.keys(db._coll("recruits"));
   assert.equal(db._get("recruits/"+id).status,"pending");
-  assert.deepEqual(db._coll("players"),{});
+  assert.equal(Object.keys(db._coll("players")).length,1,"el postulado ya figura como jugador libre");
   const approve=()=>endpoint(req({action:"approve",id},"admin"));
   const approved=await approve();
   assert.equal(approved.status,200);
-  assert.deepEqual(db._coll("players"),{});await simulateDeliveredReceipt(db,id);
+  assert.equal(Object.keys(db._coll("players")).length,1);await simulateDeliveredReceipt(db,id);
   assert.equal((await endpoint(req({action:"payment",id,paid:true,hash:"proof"},"admin"))).status,200);
   const {pid}=db._get("recruits/"+id), player=db._get("players/"+pid);
-  assert.equal(player.value,1500); assert.equal(player.team,null); assert.equal(player.role,"Centinela");
+  assert.equal(player.value,1500); assert.equal(player.team,null); assert.equal(player.role,"Centinela"); assert.equal(player.competitive,true,"aprobado + pago verificado = habilitado");
   assert.equal(player.discord,user.id); assert.equal(player.recruitment.discord,"jugador");
   assert.equal(db._get("public/snapshot").json.includes("Privado"),false);
   assert.equal((await endpoint(req({action:"payment",id,paid:true},"admin"))).status,200);

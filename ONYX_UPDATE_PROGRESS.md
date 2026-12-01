@@ -148,6 +148,14 @@ Avisos de fecha publicada (no existe estado "publicada" todavía), reintentos co
 - `/api/season-event` + botón **EVENTOS DE TEMPORADA** (Ultra): activar/desactivar, inicio y fin (hora de Buenos Aires; fin por defecto 6/1/2027 23:59), nieve, intensidad, logo, luces, guirnaldas, aurora, partículas, decoración discreta en paneles, previsualizar y **restaurar identidad original**. Al pasar la fecha de fin vuelve sola a la apariencia original.
 - Tests: **157/157** (+8 inscripción sin espera, +8 Navidad). **Nada se probó en un navegador real ni contra Discord/Firebase/Mercado Pago reales.**
 
+## Hecho (7.º bloque) — Postulados como jugadores libres (pedido posterior)
+- Al enviar la encuesta se crea (o actualiza) la ficha del jugador con sus datos: sin equipo, visible en la lista de libres y en "Jugadores libres" de la portada, **pague o no**. Quedan marcados `competitive:false` ("Postulado · sin habilitar").
+- **No se pueden fichar** (`market.mjs` rechaza con 409) hasta que la solicitud esté aprobada **y** el pago verificado; ahí pasan a `competitive:true`. Los jugadores anteriores al sistema (sin ese campo) no se afectan.
+- Rechazar oculta al postulado de los libres; volver a postularse lo muestra otra vez. Si ya existe una ficha con ese Riot ID (de otra persona o anterior), la postulación se guarda igual y no se pisa esa ficha.
+- Postulados anteriores: botón **"Publicar postulados como jugadores libres"** (Ultra) → `backfillApplicants`, idempotente; no incluye rechazados.
+- **No cambia el Discord:** el aviso al canal de jugadores libres (1575217513476657162) sigue saliendo solo para aprobados con pago verificado.
+- Dos tests viejos que afirmaban "después de postularse no existe jugador" se actualizaron a la regla nueva. Suite: 164 tests.
+
 ## Sigue pendiente (no implementado)
 - Etapa 3: la pantalla de vinculación con logos y explicación de seguridad se dejó como estaba; `guilds.join` y el rechazo de un mismo Discord en dos cuentas no se auditaron.
 - Etapa 4: la encuesta mantiene los campos actuales (no se rediseñó con selectores de rango/agentes ni guardado de progreso a medio completar).
