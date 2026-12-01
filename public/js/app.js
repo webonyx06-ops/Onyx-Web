@@ -1282,7 +1282,7 @@ function scoutFacts(p){
 function renderMarket() {
   const acc = marketAccess();
   const available = D.P.filter(p=>!p.team && M.players[p.id]?.marketEligible!==false && M.players[p.id]?.recruitment).sort((a,b)=>a.name.localeCompare(b.name));
-  $("#freePreview").innerHTML = available.length ? available.slice(0,4).map(p=>`<button type="button" class="free-preview-card" data-free-player="${esc(p.id)}"><onyx-identity compact pid="${esc(p.id)}"></onyx-identity><b>${esc(p.name)}</b><span>${esc(p.role)} · ${esc(p.rank)}</span><strong>${fmt(p.value)} ONYX Coins</strong></button>`).join("") : '<p class="adm-note">Todavía no hay agentes libres con una postulación aprobada.</p>';
+  $("#freePreview").innerHTML = available.length ? available.slice(0,4).map(p=>`<button type="button" class="free-preview-card" data-free-player="${esc(p.id)}"><onyx-identity compact pid="${esc(p.id)}"></onyx-identity><b>${esc(p.name)}</b><span>${esc(p.role)} · ${esc(p.rank)}</span>${M.players[p.id]?.competitive === false ? `<small class="mono muted">Postulado · sin habilitar</small>` : ""}<strong>${fmt(p.value)} ONYX Coins</strong></button>`).join("") : '<p class="adm-note">Todavía no hay agentes libres con una postulación aprobada.</p>';
   $("#mkLock").hidden = acc; $("#mkBody").hidden = !acc; $("#navMk").hidden = false; $("#heroMk").hidden = !acc; $("#mgrCoinsBox").hidden = !acc;
   if (!acc) { ["#cards", "#myOffers", "#allOffers", "#wallet"].forEach(id => { $(id).innerHTML = ""; }); return; }
   const t = TM(S.my), r = D.real.find(x => x.k === S.my), w = $("#wallet");
@@ -1387,7 +1387,7 @@ function recruitmentProfile(p) {
   const data=M.players[p.id]?.recruitment;
   if (!data) return "";
   const rows=[["Discord",data.discord],["Riot ID",M.players[p.id].ign || data.riot],["País",data.pais],["Rango actual",p.rank],["Peak elo",data.peak],["Rol principal",p.role],["Rol secundario",data.secundario],["Abierto a otros roles",data.flex],["Agentes",data.agentes],["Disponibilidad",data.horarios]];
-  return `<section class="rec-card"><h4>Ficha de jugador</h4><dl>${rows.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||"—")}</dd></div>`).join("")}</dl></section>`;
+  return `<section class="rec-card"><h4>Ficha de jugador</h4>${M.players[p.id]?.competitive === false ? `<p class="adm-note">Postulado: figura como jugador libre, pero todavía no puede ser fichado. Se habilita cuando el staff aprueba la postulación y verifica el pago.</p>` : ""}<dl>${rows.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value||"—")}</dd></div>`).join("")}</dl></section>`;
 }
 function openPlayer(id) {
   const p = D.PM[id]; if (!p) return;
@@ -1997,7 +1997,7 @@ const ADM_TABS = [["inicio","Inicio","Resumen"],["solicitudes","Solicitudes","Re
 const ULTRA_TABS = ["automatizaciones","storeadmin","tabla", "general", "staff", "seguridad", "bot"];
 const ADM_ICON = {billeteras:"i-wallet",recompensas:"i-gift",inicio: "i-grid", solicitudes: "i-inbox", partidos: "i-calendar", resultados: "i-check", tabla: "i-table", playoffs: "i-trophy", mapas: "i-map", jugadores: "i-users", rendimiento: "i-pulse", equipos: "i-shield", mercado: "i-coins", coaches: "i-whistle", canjes: "i-gift", economia: "i-wallet", fairplay: "i-scale", general: "i-sliders", staff: "i-key", seguridad: "i-lock", bot: "i-bot"};
 const ico = (id, cls = "") => `<svg class="ic ${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
-const ULTRA_ACTS = new Set(["rg-open","au-open","pc-open","se-open","bk-create","bk-dl","bk-restore","bk-upload","acc-revoke","season-close","po-del","lg-del","coach-del","cj-add","cj-pdel","cj-del","tbl-form","tbl-reset","team-add","team-del","team-hide","team-restore","logo-del","m-del","p-del","tr-del","map-del","map-add","used-reset-all","wipe-results","wipe-players","wipe-market","ex-copy","window-new","acc-add","acc-reset","acc-del","fixture-gen","fx-open","fecha-del","fecha-del-all","cap-add","cap-reset","cap-del","acc-import"]);
+const ULTRA_ACTS = new Set(["bf-open","rg-open","au-open","pc-open","se-open","bk-create","bk-dl","bk-restore","bk-upload","acc-revoke","season-close","po-del","lg-del","coach-del","cj-add","cj-pdel","cj-del","tbl-form","tbl-reset","team-add","team-del","team-hide","team-restore","logo-del","m-del","p-del","tr-del","map-del","map-add","used-reset-all","wipe-results","wipe-players","wipe-market","ex-copy","window-new","acc-add","acc-reset","acc-del","fixture-gen","fx-open","fecha-del","fecha-del-all","cap-add","cap-reset","cap-del","acc-import"]);
 $("#adminBtn").addEventListener("click", () => openAdmin());
 $("#staffLink").addEventListener("click", () => { if (S.captain) openCap(); else openAdmin(); });
 $("#capBtn").addEventListener("click", () => openCap());
@@ -2080,7 +2080,7 @@ function admPartidos(R, Dr) {
   }).join("");
   const gen = `<div class="adm-card ultra-only"><h3>${ico("i-calendar")} Fixture de la temporada <small>solo ultra staff</small></h3>
     <p class="adm-note">Sorteá todas las fechas de una vez: todos contra todos 2 veces (o las que quieras), en fechas distintas, con local y visitante parejos. Antes de crear ves cómo queda y podés sortear de nuevo.${ms.length ? ` Ya hay ${Dr.fechas} fecha${Dr.fechas === 1 ? "" : "s"}: las nuevas se agregan a continuación (o borrá todo y empezá de cero).` : ""}</p>
-    <div class="rowbtns"><button class="btn sm gold" data-act="fx-open">${ico("i-swap")}<span>Generar todas las fechas</span></button><button class="btn sm gold" data-act="rg-open">${ico("i-swap")}<span>Generar fecha individual</span></button><button class="btn sm" data-act="au-open">Auditar puntos históricos</button><button class="btn sm" data-act="pc-open">Configurar pago de inscripción</button><button class="btn sm gold" data-act="se-open">EVENTOS DE TEMPORADA</button>${ms.length ? `<button class="btn sm danger" data-act="fecha-del-all">Borrar todas las fechas</button>` : ""}</div></div>`;
+    <div class="rowbtns"><button class="btn sm gold" data-act="fx-open">${ico("i-swap")}<span>Generar todas las fechas</span></button><button class="btn sm gold" data-act="rg-open">${ico("i-swap")}<span>Generar fecha individual</span></button><button class="btn sm" data-act="au-open">Auditar puntos históricos</button><button class="btn sm" data-act="pc-open">Configurar pago de inscripción</button><button class="btn sm" data-act="bf-open">Publicar postulados como jugadores libres</button><button class="btn sm gold" data-act="se-open">EVENTOS DE TEMPORADA</button>${ms.length ? `<button class="btn sm danger" data-act="fecha-del-all">Borrar todas las fechas</button>` : ""}</div></div>`;
   return add + gen + quick + (list || `<div class="adm-card"><p class="adm-note">Todavía no hay partidos.</p></div>`);
 }
 function admMatchRow(R, Dr, m, allP) {
@@ -3211,6 +3211,7 @@ async function adminClick(e) {
     else if (act === "au-open") { openStandingsAudit(); }
     else if (act === "pc-open") { openPaymentConfig(); }
     else if (act === "se-open") { openSeasonEvent(); }
+    else if (act === "bf-open") { backfillApplicants(); }
     else if (act === "tb-new") { openTiebreakNew(a[0]); }
     else if (act === "fecha-del") { await deleteFechas([+a[0]]); }
     else if (act === "fecha-del-all") { await deleteFechas(null); }
@@ -5527,6 +5528,17 @@ async function openSeasonEvent() {
       try { await api("/api/season-event", {action: "reset"}); toast("Identidad original restaurada."); closeModal(); } catch (er) { toast(er.message); }
     });
   } catch (er) { if (body.isConnected) body.innerHTML = `<p class="adm-note" role="alert">${esc(er.message)}</p>`; }
+}
+
+/* ===== Postulados anteriores → jugadores libres (una vez; es idempotente) ===== */
+async function backfillApplicants() {
+  if (!isUltra()) { toast("Esto lo hace ultra staff."); return; }
+  if (!confirm("Se van a publicar como jugadores libres todos los postulados que todavía no tienen ficha (no se incluyen los rechazados). No se fichan ni se habilitan para competir. ¿Seguir?")) return;
+  try {
+    const r = await api("/api/recruitment", {action: "backfillApplicants"});
+    audit(`Publicó ${r.created.length} postulados como jugadores libres`);
+    toast(`Listo: ${r.created.length} nuevos jugadores libres. Rechazados sin publicar: ${r.rejected}. Ya tenían ficha o datos incompletos: ${r.skipped}.`);
+  } catch (er) { toast(er.message); }
 }
 async function createSeason(from) {
   const F=S.fx,dates=planDates(F.plan,F),rows=[];
