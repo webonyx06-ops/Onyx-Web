@@ -3,7 +3,7 @@ import { json, whoIs, readBody } from "../lib/auth.mjs";
 import { env, api } from "../lib/discord.mjs";
 import { signupLimit } from "../lib/coaching.mjs";
 import { patchSnapshot } from "../lib/publish.mjs";
-import { decideApplication, readAnswers, submitApplication, validId } from "../lib/applications.mjs";
+import { decideApplication, readAnswers, submitApplication, validId, backfillApplicants } from "../lib/applications.mjs";
 import {handler as checkout} from "./inscripcion-pago.mjs";
 import {loadPayment,savePayment} from "../lib/payment-config.mjs";
 import {work} from "../lib/community-sync.mjs";
@@ -98,6 +98,12 @@ export default async function(req) {
         tx.set(db.collection("audit").doc(),{uid:me.uid,u:me.u,role:me.role,at:Date.now(),txt:"Vinculó la solicitud anterior "+body.id});
       });
       return json(200,{ok:true});
+    }
+    if(body.action==="backfillApplicants"){
+      if(!me.ultra)return json(403,{error:"Solo Ultra Staff."});
+      const out=await backfillApplicants(db);
+      if(out.created.length){await patchSnapshot(db,out.created.map(id=>"players/"+id));}
+      return json(200,{ok:true,...out});
     }
     if(body.action==="paymentConfig"){
       if(!me.ultra)return json(403,{error:"Solo Ultra Staff."});

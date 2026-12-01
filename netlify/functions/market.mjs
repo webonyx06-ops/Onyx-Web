@@ -59,7 +59,7 @@ export async function market(db,me,b){
     const pid=submit||manual?b.pid:offer.pid;
     if(!keyOk(pid)||to!==null&&!keyOk(to))fail(400,"Equipo o jugador inválido.");
     const playerRef=db.doc("players/"+pid),player=(await tx.get(playerRef)).data();
-    if(!player)fail(404,"Jugador inexistente.");
+    if(!player)fail(404,"Jugador inexistente.");if(player.competitive===false && to)fail(409,"Ese jugador todavía no está habilitado para competir (falta la aprobación y el pago verificado).");
     const from=player.team||null,version=player.marketVersion||0,at=Date.now();
     const audit=txt=>tx.set(db.collection("audit").doc(),{at,uid:me.uid,u:me.u||me.uid,role:me.role||me.kind,txt});
     const status={review:"review",accept:"accepted",reject:"no",cancel:"cancelled",confirm:"ok"}[b.action];
