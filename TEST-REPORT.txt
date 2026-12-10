@@ -1,0 +1,38 @@
+El Spa de tu Hogar · Alpha 0.4.2
+
+Resultado actual de la migración de funciones
+- 27 pruebas aprobadas y compilación de producción local aprobada.
+- Las pruebas de integración usan Request y Response a través de las funciones exportadas por defecto. Verifican rutas separadas, cuerpo, cabeceras, cierre de sesión y cookie administrativa.
+- La publicación en Netlify sigue pendiente.
+
+Resultado actual de la corrección Netlify
+- 26 pruebas aprobadas.
+- Compilación de producción local aprobada con Vite 6.4.6 y Node.js 24, usando las dependencias instaladas en la computadora.
+- Se inyectó una clave ficticia en VITE_FIREBASE_API_KEY durante la compilación. El valor no apareció en dist.
+- Se incluyó el lockfile de esas dependencias. Queda pendiente la publicación y comprobación en Netlify.
+
+Registro previo de Alpha 0.4.0
+
+Ejecutado
+- Node.js v24.22.3.
+- node --test tests/*.test.js: 25 aprobadas (17 anteriores, 5 unitarias nuevas y 3 integraciones con una base en memoria), 0 fallidas.
+- Los tests de integración llaman a los handlers. Cubren perfil, cotización, rechazo de importe desactualizado, alta, recuperación de enlace con identidad, capacidad, confirmación, stock, pago, historial y estadísticas. También prueban los cambios de precio con vista previa desactualizada y el reintento de una venta presencial.
+- Pruebas unitarias de precios, envío, puntos, fechas de Buenos Aires, agregados, catálogo y seguridad ya existente.
+- node --check sobre JS de servidor, scripts y pruebas. JSX analizado con Babel y archivos JS/JSX transformados individualmente con esbuild 0.21.5 de una instalación local existente. Esto no genera un sitio de producción.
+- Extracción final del ZIP, revisión de archivos incluidos y comparación del logo con Alpha 0.3.
+
+Bloqueo de instalación y compilación
+- npm -v y npm install --fetch-retries=0 --no-fund --no-audit: The term 'npm' is not recognized as the name of a cmdlet, function, script file, or executable program.
+- curl.exe --connect-timeout 8 --fail --silent --show-error https://registry.npmjs.org/npm/-/npm-10.9.4.tgz -o work/npm-0.4.tgz: curl (7), Failed to connect to registry.npmjs.org port 443, Could not connect to server.
+- El intento de repetir la descarga con autorización ampliada fue rechazado por la política automática de permisos.
+- Bundling diagnóstico mediante la API de esbuild instalada: Cannot read directory "../../../../../..": Access is denied; no se resolvieron las entradas de la aplicación. La misma herramienta sí transformó los archivos individualmente.
+- No se ejecutaron npm ci, npm run build ni npm audit: falta npm, lockfile y SDK de Firebase. El repositorio carece de entradas TypeScript.
+- Firebase CLI y el emulador de Firestore no estaban instalados. Se localizó Java 1.8.0_401 en D:/java/bin/java.exe, sin los binarios del emulador. No se usaron credenciales de producción.
+
+Pendiente de integración real
+- Crear cuenta e iniciar sesión con cada proveedor, configurar perfil y usar dirección guardada u otra.
+- Confirmar el checkout y simular pérdida de respuesta con el cupo agotado; recuperar el enlace desde el carrito antes de volver a registrar.
+- Abrir WhatsApp y comprobar mensaje y confirmación manual en /admi.
+- Confirmar dos pedidos a la vez y registrar en caja contra la última unidad. Verificar que solo se confirme una operación que requiera esa unidad. Probar cancelación, devoluciones y actualización de cupos.
+- Verificar índices, reglas, roles, cookies, TOTP, revocación y recarga directa de /admi en Netlify.
+- Comparar dashboard e historial con pedidos de prueba; comprobar rangos de fecha, eventos, vista a 375 y 1440 px, lector físico y estilos de impresión.

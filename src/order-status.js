@@ -1,0 +1,1 @@
+export const status={pending:'Pendiente de contacto por WhatsApp',contacted:'Pendiente de confirmación',confirmed:'Confirmado',preparing:'En preparación',ready:'Listo para retirar',shipping:'En camino',delivered:'Entregado',cancelled:'Cancelado'};

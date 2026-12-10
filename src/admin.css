@@ -1,0 +1,58 @@
+.access-screen {
+  min-height: 100svh;
+  max-width: none;
+  padding: clamp(1rem, 5vw, 4rem);
+  display: grid;
+  place-items: center;
+  background: #e8efe7;
+}
+.access-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  width: min(100%, 62rem);
+  border-block-start: 5px solid #b69143;
+  background: #fffcf2;
+  animation: admin-enter 240ms ease-out both;
+}
+.access-brand { display: grid; place-items: center; padding: clamp(1rem, 5vw, 4rem); background: #103b30; }
+.access-brand img { display: block; width: min(100%, 18rem); height: auto; }
+.access-content { padding: clamp(1.25rem, 5vw, 3.5rem); min-width: 0; }
+.access-content h1 { margin: 0 0 1.5rem; font: 600 clamp(2rem, 4vw, 3.25rem)/1.05 Georgia, serif; }
+.access-form, .access-form label { display: grid; gap: 0.4rem; }
+.access-form { gap: 0.85rem; margin-block: 1rem; }
+.access-form input { width: 100%; }
+.password-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; }
+.access-form summary { cursor: pointer; margin-block: 0.25rem; }
+.admin-top { background: #103b30; color: #fffcf2; border-bottom: 3px solid #b69143; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.totp-secret { overflow-wrap: anywhere; }
+.admin-workspace { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: clamp(1rem, 3vw, 3rem); }
+.admin-sidebar { align-self: start; display: grid; gap: 0.45rem; margin-block: 1.2rem; }
+.admin-sidebar button { text-align: left; }
+.dashboard-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 0.75rem; }
+.dashboard-numbers div { border-top: 2px solid #b69143; padding: 0.55rem 0.3rem; }
+.dashboard-numbers dd { margin: 0.25rem 0; font: 600 1.55rem Georgia, serif; }
+.dashboard-chart { display: grid; gap: 0.5rem; padding: 0; list-style: none; }
+.dashboard-chart li { display: grid; grid-template-columns: 1fr minmax(3rem, 1fr) auto; align-items: center; gap: 0.5rem; }
+.dashboard-chart meter { width: 100%; }
+@media (max-width: 42rem) {
+  .admin-workspace { grid-template-columns: 1fr; }
+  .admin-sidebar { display: flex; flex-wrap: wrap; }
+}
+@media print {
+  body:has(.preparation-print) .admin-sidebar { display: none; }
+  body:has(.preparation-print) main > .admin-workspace { display: block; }
+  body:has(.preparation-print) .admin-module > :not(.preparation-print) { display: none; }
+}
+.access-screen :focus-visible, .admin-site :focus-visible { outline: 2px solid #a67922; outline-offset: 3px; }
+@keyframes admin-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 42rem) {
+  .access-layout { grid-template-columns: 1fr; }
+  .access-brand img { width: min(100%, 8rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .access-layout { animation: none; }
+}
